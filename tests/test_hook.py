@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from commit_lint_ai.config import Config
 from commit_lint_ai.diff_analyzer import GitCommandError
 from commit_lint_ai.hook import (
     HookInstallError,
@@ -140,6 +141,52 @@ def test_decide_final_message_falls_back_on_eof() -> None:
     )
 
     assert result == "fix"
+
+
+def test_decide_final_message_skips_everything_when_disabled() -> None:
+    def fail_if_called(*_args, **_kwargs):
+        raise AssertionError("should not be called")
+
+    result = decide_final_message(
+        "fix",
+        config=Config(enabled=False),
+        get_diff_summary=fail_if_called,
+        get_suggestion=fail_if_called,
+    )
+
+    assert result == "fix"
+
+
+def test_decide_final_message_uses_configured_min_description_length() -> None:
+    result = decide_final_message(
+        "fix: short",
+        config=Config(min_description_length=100),
+        get_diff_summary=lambda **_kwargs: "modified: a.py (+1/-0)",
+        get_suggestion=lambda *_args, **_kwargs: "fix: a longer suggested message",
+        prompt=make_prompt(""),
+        echo=lambda _msg: None,
+    )
+
+    assert result == "fix: a longer suggested message"
+
+
+def test_decide_final_message_passes_configured_model_to_suggestion() -> None:
+    received: dict = {}
+
+    def fake_suggestion(diff_summary, original_message, **kwargs):
+        received.update(kwargs)
+        return "fix: suggestion"
+
+    decide_final_message(
+        "fix",
+        config=Config(model="qwen2.5-coder"),
+        get_diff_summary=lambda **_kwargs: "modified: a.py (+1/-0)",
+        get_suggestion=fake_suggestion,
+        prompt=make_prompt(""),
+        echo=lambda _msg: None,
+    )
+
+    assert received["model"] == "qwen2.5-coder"
 
 
 # --- run_check -----------------------------------------------------------

@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 from typing import Callable
 
+from .config import Config, load_config
 from .diff_analyzer import GitCommandError, summarize_staged_changes
 from .heuristic_filter import needs_llm_suggestion
 from .llm_client import suggest_commit_message
@@ -71,13 +72,22 @@ def decide_final_message(
     echo: Callable[[str], None] = print,
     get_diff_summary: Callable[..., str] = summarize_staged_changes,
     get_suggestion: Callable[..., str | None] = suggest_commit_message,
+    config: Config | None = None,
 ) -> str:
     """원본 커밋 메시지(첫 줄 기준)를 검사해 최종 메시지를 결정한다.
 
-    휴리스틱 통과, diff 조회 실패, LLM 제안 실패, 사용자 중단(EOF/Ctrl-C) 등
+    설정 비활성화, 휴리스틱 통과, diff 조회 실패, LLM 제안 실패, 사용자 중단(EOF/Ctrl-C) 등
     어떤 경우에도 예외를 던지지 않고 원본 메시지로 폴백한다 (F6, fail-open).
     """
-    if not needs_llm_suggestion(original_message):
+    if config is None:
+        config = load_config(cwd=cwd)
+
+    if not config.enabled:
+        return original_message
+
+    if not needs_llm_suggestion(
+        original_message, min_description_length=config.min_description_length
+    ):
         return original_message
 
     try:
@@ -85,7 +95,7 @@ def decide_final_message(
     except GitCommandError:
         return original_message
 
-    suggestion = get_suggestion(diff_summary, original_message)
+    suggestion = get_suggestion(diff_summary, original_message, model=config.model)
     if not suggestion:
         return original_message
 
@@ -120,6 +130,7 @@ def run_check(
     echo: Callable[[str], None] = print,
     get_diff_summary: Callable[..., str] = summarize_staged_changes,
     get_suggestion: Callable[..., str | None] = suggest_commit_message,
+    config: Config | None = None,
 ) -> None:
     """commit-msg 훅에서 호출되는 진입점. 항상 정상 종료해 커밋을 막지 않는다 (F6)."""
     path = Path(commit_msg_file)
@@ -133,6 +144,7 @@ def run_check(
             echo=echo,
             get_diff_summary=get_diff_summary,
             get_suggestion=get_suggestion,
+            config=config,
         )
         if final_message != original_message:
             path.write_text(_replace_first_line(content, final_message), encoding="utf-8")

@@ -1,0 +1,49 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+
+from .heuristic_filter import MIN_DESCRIPTION_LENGTH
+from .llm_client import DEFAULT_MODEL
+
+CONFIG_FILENAME = ".commitlintai.yml"
+
+
+@dataclass(frozen=True)
+class Config:
+    enabled: bool = True
+    model: str = DEFAULT_MODEL
+    min_description_length: int = MIN_DESCRIPTION_LENGTH
+
+
+def load_config(cwd: str | None = None) -> Config:
+    """저장소 루트의 .commitlintai.yml을 읽어 설정을 반환한다 (F7).
+
+    파일이 없거나 파싱에 실패하거나 형식이 잘못됐으면 기본값으로 폴백한다.
+    설정 오류가 커밋을 막아서는 안 되기 때문이다 (F6과 동일한 fail-open 원칙).
+    """
+    path = Path(cwd or ".") / CONFIG_FILENAME
+    if not path.exists():
+        return Config()
+
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError:
+        return Config()
+
+    if not isinstance(raw, dict):
+        return Config()
+
+    defaults = Config()
+    try:
+        return Config(
+            enabled=bool(raw.get("enabled", defaults.enabled)),
+            model=str(raw.get("model", defaults.model)),
+            min_description_length=int(
+                raw.get("min_description_length", defaults.min_description_length)
+            ),
+        )
+    except (TypeError, ValueError):
+        return defaults
