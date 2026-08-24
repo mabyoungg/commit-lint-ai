@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "commit-lint-ai"
+version = "0.1.0"
+description = "Non-blocking git commit-msg hook that suggests clearer messages using a local LLM (Ollama)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = [
+    "click>=8.1",
+    "PyYAML>=6.0",
+    "ollama>=0.3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-mock>=3.14",
+]
+
+[project.scripts]
+commit-lint-ai = "commit_lint_ai.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/commit_lint_ai"]
