@@ -23,11 +23,21 @@ PyPI 배포 후에는 아래처럼 한 번에 설치할 수 있습니다.
 uvx commit-lint-ai init
 ```
 
-아직 PyPI에 등록되지 않았으므로, 현재는 저장소를 clone해 로컬에 설치해 사용합니다.
+아직 PyPI에 등록되지 않았으므로, 현재는 `pipx`로 저장소를 직접 설치해 사용합니다. `pip install .`과 달리 격리된 환경에 설치되면서 `commit-lint-ai` 명령이 별도 활성화 없이 바로 PATH에 잡히므로 이 방법을 권장합니다.
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/mabyoungg/commit-lint-ai
 cd commit-lint-ai
+pipx install .
+```
+
+(pipx가 없다면 `pip install --user pipx` 후 사용하시면 됩니다.)
+
+개발 중인 코드를 바로 반영하려면(수정할 때마다 재설치 없이) 아래처럼 로컬 venv에 편집 가능 설치를 사용합니다. 이 경우 `commit-lint-ai` 명령을 쓰려면 해당 venv를 activate해야 합니다.
+
+```bash
+python -m venv .venv
+source .venv/Scripts/activate   # Windows Git Bash 기준
 pip install -e .
 ```
 
