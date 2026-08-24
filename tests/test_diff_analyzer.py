@@ -1,0 +1,92 @@
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from commit_lint_ai.diff_analyzer import (
+    FileChange,
+    GitCommandError,
+    get_staged_diff,
+    get_staged_files,
+    summarize_staged_changes,
+)
+
+
+@pytest.fixture
+def git_repo(tmp_path: Path) -> Path:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=tmp_path, check=True)
+    return tmp_path
+
+
+def test_get_staged_diff_empty_when_nothing_staged(git_repo: Path) -> None:
+    assert get_staged_diff(cwd=str(git_repo)) == ""
+
+
+def test_get_staged_diff_contains_added_line(git_repo: Path) -> None:
+    (git_repo / "a.py").write_text("print('hi')\n", encoding="utf-8")
+    subprocess.run(["git", "add", "a.py"], cwd=git_repo, check=True)
+
+    diff = get_staged_diff(cwd=str(git_repo))
+
+    assert "+print('hi')" in diff
+
+
+def test_get_staged_diff_raises_outside_git_repo(tmp_path: Path) -> None:
+    with pytest.raises(GitCommandError):
+        get_staged_diff(cwd=str(tmp_path))
+
+
+def test_get_staged_files_detects_added_file(git_repo: Path) -> None:
+    (git_repo / "a.py").write_text("print('hi')\n", encoding="utf-8")
+    subprocess.run(["git", "add", "a.py"], cwd=git_repo, check=True)
+
+    changes = get_staged_files(cwd=str(git_repo))
+
+    assert changes == [FileChange(path="a.py", status="added", insertions=1, deletions=0)]
+
+
+def test_get_staged_files_detects_modified_file(git_repo: Path) -> None:
+    (git_repo / "a.py").write_text("print('hi')\n", encoding="utf-8")
+    subprocess.run(["git", "add", "a.py"], cwd=git_repo, check=True)
+    subprocess.run(["git", "commit", "-m", "init"], cwd=git_repo, check=True)
+
+    (git_repo / "a.py").write_text("print('hi')\nprint('bye')\n", encoding="utf-8")
+    subprocess.run(["git", "add", "a.py"], cwd=git_repo, check=True)
+
+    changes = get_staged_files(cwd=str(git_repo))
+
+    assert changes == [FileChange(path="a.py", status="modified", insertions=1, deletions=0)]
+
+
+def test_get_staged_files_detects_deleted_file(git_repo: Path) -> None:
+    (git_repo / "a.py").write_text("print('hi')\n", encoding="utf-8")
+    subprocess.run(["git", "add", "a.py"], cwd=git_repo, check=True)
+    subprocess.run(["git", "commit", "-m", "init"], cwd=git_repo, check=True)
+
+    (git_repo / "a.py").unlink()
+    subprocess.run(["git", "add", "a.py"], cwd=git_repo, check=True)
+
+    changes = get_staged_files(cwd=str(git_repo))
+
+    assert changes == [FileChange(path="a.py", status="deleted", insertions=0, deletions=1)]
+
+
+def test_get_staged_files_empty_when_nothing_staged(git_repo: Path) -> None:
+    assert get_staged_files(cwd=str(git_repo)) == []
+
+
+def test_summarize_staged_changes_no_changes(git_repo: Path) -> None:
+    assert summarize_staged_changes(cwd=str(git_repo)) == "(staged 변경 없음)"
+
+
+def test_summarize_staged_changes_lists_file(git_repo: Path) -> None:
+    (git_repo / "a.py").write_text("print('hi')\n", encoding="utf-8")
+    subprocess.run(["git", "add", "a.py"], cwd=git_repo, check=True)
+
+    summary = summarize_staged_changes(cwd=str(git_repo))
+
+    assert summary == "added: a.py (+1/-0)"
