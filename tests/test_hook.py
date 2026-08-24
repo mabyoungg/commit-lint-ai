@@ -1,0 +1,177 @@
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from commit_lint_ai.diff_analyzer import GitCommandError
+from commit_lint_ai.hook import (
+    HookInstallError,
+    decide_final_message,
+    install_hook,
+    run_check,
+)
+
+
+@pytest.fixture
+def git_repo(tmp_path: Path) -> Path:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    return tmp_path
+
+
+def make_echo():
+    lines: list[str] = []
+    return lines, lines.append
+
+
+def make_prompt(*answers: str):
+    remaining = list(answers)
+
+    def _prompt(_message: str) -> str:
+        return remaining.pop(0)
+
+    return _prompt
+
+
+# --- install_hook -----------------------------------------------------
+
+
+def test_install_hook_creates_commit_msg_hook(git_repo: Path) -> None:
+    hook_path = install_hook(cwd=str(git_repo))
+
+    assert hook_path == git_repo / ".git" / "hooks" / "commit-msg"
+    content = hook_path.read_text(encoding="utf-8")
+    assert 'commit-lint-ai check "$1"' in content
+
+
+def test_install_hook_raises_outside_git_repo(tmp_path: Path) -> None:
+    with pytest.raises(HookInstallError):
+        install_hook(cwd=str(tmp_path))
+
+
+# --- decide_final_message ----------------------------------------------
+
+
+def test_decide_final_message_skips_llm_for_good_message() -> None:
+    calls = []
+
+    def fail_if_called(*_args, **_kwargs):
+        calls.append(True)
+        raise AssertionError("should not be called")
+
+    result = decide_final_message(
+        "feat: add refresh token rotation for expired sessions",
+        get_diff_summary=fail_if_called,
+        get_suggestion=fail_if_called,
+    )
+
+    assert result == "feat: add refresh token rotation for expired sessions"
+    assert calls == []
+
+
+def test_decide_final_message_falls_back_when_diff_unavailable() -> None:
+    def raise_git_error(*_args, **_kwargs):
+        raise GitCommandError("not a repo")
+
+    result = decide_final_message("fix", get_diff_summary=raise_git_error)
+
+    assert result == "fix"
+
+
+def test_decide_final_message_falls_back_when_no_suggestion() -> None:
+    result = decide_final_message(
+        "fix",
+        get_diff_summary=lambda **_kwargs: "modified: a.py (+1/-0)",
+        get_suggestion=lambda *_args, **_kwargs: None,
+    )
+
+    assert result == "fix"
+
+
+def test_decide_final_message_accepts_suggestion_on_enter() -> None:
+    _, echo = make_echo()
+
+    result = decide_final_message(
+        "fix",
+        get_diff_summary=lambda **_kwargs: "modified: a.py (+1/-0)",
+        get_suggestion=lambda *_args, **_kwargs: "fix: handle expired session tokens",
+        prompt=make_prompt(""),
+        echo=echo,
+    )
+
+    assert result == "fix: handle expired session tokens"
+
+
+def test_decide_final_message_keeps_original_on_skip() -> None:
+    result = decide_final_message(
+        "fix",
+        get_diff_summary=lambda **_kwargs: "modified: a.py (+1/-0)",
+        get_suggestion=lambda *_args, **_kwargs: "fix: handle expired session tokens",
+        prompt=make_prompt("s"),
+        echo=lambda _msg: None,
+    )
+
+    assert result == "fix"
+
+
+def test_decide_final_message_uses_manual_edit() -> None:
+    result = decide_final_message(
+        "fix",
+        get_diff_summary=lambda **_kwargs: "modified: a.py (+1/-0)",
+        get_suggestion=lambda *_args, **_kwargs: "fix: handle expired session tokens",
+        prompt=make_prompt("e", "fix: my own message"),
+        echo=lambda _msg: None,
+    )
+
+    assert result == "fix: my own message"
+
+
+def test_decide_final_message_falls_back_on_eof() -> None:
+    def raise_eof(_message: str) -> str:
+        raise EOFError
+
+    result = decide_final_message(
+        "fix",
+        get_diff_summary=lambda **_kwargs: "modified: a.py (+1/-0)",
+        get_suggestion=lambda *_args, **_kwargs: "fix: handle expired session tokens",
+        prompt=raise_eof,
+        echo=lambda _msg: None,
+    )
+
+    assert result == "fix"
+
+
+# --- run_check -----------------------------------------------------------
+
+
+def test_run_check_rewrites_first_line_when_accepted(tmp_path: Path) -> None:
+    msg_file = tmp_path / "COMMIT_EDITMSG"
+    msg_file.write_text("fix\n\n# comment line kept as-is\n", encoding="utf-8")
+
+    run_check(
+        msg_file,
+        prompt=make_prompt(""),
+        echo=lambda _msg: None,
+        get_diff_summary=lambda **_kwargs: "modified: a.py (+1/-0)",
+        get_suggestion=lambda *_args, **_kwargs: "fix: handle expired session tokens",
+    )
+
+    content = msg_file.read_text(encoding="utf-8")
+    assert content == "fix: handle expired session tokens\n\n# comment line kept as-is\n"
+
+
+def test_run_check_leaves_file_untouched_when_message_is_good(tmp_path: Path) -> None:
+    msg_file = tmp_path / "COMMIT_EDITMSG"
+    original = "feat: add refresh token rotation for expired sessions\n"
+    msg_file.write_text(original, encoding="utf-8")
+
+    run_check(msg_file, echo=lambda _msg: None)
+
+    assert msg_file.read_text(encoding="utf-8") == original
+
+
+def test_run_check_never_raises_on_missing_file(tmp_path: Path) -> None:
+    missing = tmp_path / "does-not-exist"
+
+    run_check(missing, echo=lambda _msg: None)
