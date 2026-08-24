@@ -1,3 +1,5 @@
+import sys
+
 import click
 
 from .config import load_config
@@ -5,10 +7,25 @@ from .hook import HookInstallError, install_hook, run_check
 from .llm_client import warm_up_model
 
 
+def _force_utf8_output() -> None:
+    """stdout/stderr을 UTF-8로 강제한다.
+
+    Windows에서는 콘솔에 연결되지 않은 stdout(예: Git Bash/MinTTY)의 경우 Python이
+    시스템 로케일의 코드페이지(예: cp949)를 기본 인코딩으로 사용해, 한글 출력이
+    깨지는 경우가 있다. 명시적으로 UTF-8로 재설정해 이 문제를 방지한다.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")
+        except (AttributeError, ValueError):
+            pass
+
+
 @click.group()
 @click.version_option()
 def main() -> None:
     """commit-lint-ai: local LLM 기반 커밋 메시지 제안 도구"""
+    _force_utf8_output()
 
 
 @main.command()
