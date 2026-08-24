@@ -1,6 +1,8 @@
 import click
 
+from .config import load_config
 from .hook import HookInstallError, install_hook, run_check
+from .llm_client import warm_up_model
 
 
 @click.group()
@@ -10,13 +12,34 @@ def main() -> None:
 
 
 @main.command()
-def init() -> None:
+@click.option(
+    "--warm-up/--no-warm-up",
+    default=True,
+    help="설치 후 LLM 모델을 미리 예열해 첫 커밋의 콜드스타트 지연을 줄인다.",
+)
+def init(warm_up: bool) -> None:
     """저장소에 commit-msg 훅을 설치한다."""
     try:
         hook_path = install_hook()
     except HookInstallError as exc:
         raise click.ClickException(str(exc))
     click.echo(f"commit-lint-ai: 훅을 설치했습니다 ({hook_path})")
+
+    if not warm_up:
+        return
+
+    config = load_config()
+    if not config.enabled:
+        return
+
+    click.echo(f"commit-lint-ai: {config.model} 모델을 예열하는 중...")
+    if warm_up_model(model=config.model):
+        click.echo("commit-lint-ai: 모델 예열 완료.")
+    else:
+        click.echo(
+            "commit-lint-ai: 모델 예열에 실패했습니다 "
+            "(Ollama가 설치/실행 중이 아닐 수 있음). 첫 커밋에서 응답이 느릴 수 있습니다."
+        )
 
 
 @main.command()

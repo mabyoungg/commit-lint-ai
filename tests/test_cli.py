@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
+from commit_lint_ai import cli as cli_module
 from commit_lint_ai.cli import main
 
 
@@ -14,10 +15,55 @@ def test_init_installs_hook_in_git_repo(tmp_path: Path, monkeypatch: pytest.Monk
     monkeypatch.chdir(tmp_path)
     runner = CliRunner()
 
-    result = runner.invoke(main, ["init"])
+    result = runner.invoke(main, ["init", "--no-warm-up"])
 
     assert result.exit_code == 0
     assert (tmp_path / ".git" / "hooks" / "commit-msg").exists()
+
+
+def test_init_warms_up_model_by_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    monkeypatch.chdir(tmp_path)
+    calls: list[dict] = []
+    monkeypatch.setattr(
+        cli_module,
+        "warm_up_model",
+        lambda **kwargs: calls.append(kwargs) or True,
+    )
+    runner = CliRunner()
+
+    result = runner.invoke(main, ["init"])
+
+    assert result.exit_code == 0
+    assert calls == [{"model": "llama3.2"}]
+    assert "예열 완료" in result.output
+
+
+def test_init_skips_warm_up_when_disabled(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    monkeypatch.chdir(tmp_path)
+
+    def fail_if_called(**_kwargs):
+        raise AssertionError("should not be called")
+
+    monkeypatch.setattr(cli_module, "warm_up_model", fail_if_called)
+    runner = CliRunner()
+
+    result = runner.invoke(main, ["init", "--no-warm-up"])
+
+    assert result.exit_code == 0
+
+
+def test_init_reports_warm_up_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli_module, "warm_up_model", lambda **_kwargs: False)
+    runner = CliRunner()
+
+    result = runner.invoke(main, ["init"])
+
+    assert result.exit_code == 0
+    assert "예열에 실패" in result.output
 
 
 def test_init_fails_outside_git_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

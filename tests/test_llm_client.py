@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from commit_lint_ai.llm_client import build_prompt, suggest_commit_message
+from commit_lint_ai.llm_client import build_prompt, suggest_commit_message, warm_up_model
 
 
 class FakeChatClient:
@@ -76,3 +76,28 @@ def test_suggest_commit_message_strips_whitespace() -> None:
     result = suggest_commit_message("diff", "fix", client=client)
 
     assert result == "feat: add x"
+
+
+def test_warm_up_model_returns_true_on_success() -> None:
+    client = FakeChatClient(response={"message": {"content": "pong"}})
+
+    result = warm_up_model(client=client)
+
+    assert result is True
+    assert client.calls[0]["model"] == "llama3.2"
+
+
+def test_warm_up_model_passes_custom_model() -> None:
+    client = FakeChatClient(response={"message": {"content": "pong"}})
+
+    warm_up_model(client=client, model="qwen2.5-coder")
+
+    assert client.calls[0]["model"] == "qwen2.5-coder"
+
+
+def test_warm_up_model_returns_false_on_client_exception() -> None:
+    client = FakeChatClient(error=ConnectionError("ollama not running"))
+
+    result = warm_up_model(client=client)
+
+    assert result is False
