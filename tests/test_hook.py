@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -140,6 +141,7 @@ def test_decide_final_message_accepts_suggestion_on_enter() -> None:
         get_suggestion=lambda *_args, **_kwargs: "fix: handle expired session tokens",
         prompt=make_prompt(""),
         echo=echo,
+        is_interactive=lambda: True,
     )
 
     assert result == "fix: handle expired session tokens"
@@ -152,6 +154,7 @@ def test_decide_final_message_keeps_original_on_skip() -> None:
         get_suggestion=lambda *_args, **_kwargs: "fix: handle expired session tokens",
         prompt=make_prompt("s"),
         echo=lambda _msg: None,
+        is_interactive=lambda: True,
     )
 
     assert result == "fix"
@@ -164,6 +167,7 @@ def test_decide_final_message_uses_manual_edit() -> None:
         get_suggestion=lambda *_args, **_kwargs: "fix: handle expired session tokens",
         prompt=make_prompt("e", "fix: my own message"),
         echo=lambda _msg: None,
+        is_interactive=lambda: True,
     )
 
     assert result == "fix: my own message"
@@ -173,12 +177,31 @@ def test_decide_final_message_falls_back_on_eof() -> None:
     def raise_eof(_message: str) -> str:
         raise EOFError
 
+    lines, echo = make_echo()
+
     result = decide_final_message(
         "fix",
         get_diff_summary=lambda **_kwargs: "modified: a.py (+1/-0)",
         get_suggestion=lambda *_args, **_kwargs: "fix: handle expired session tokens",
         prompt=raise_eof,
-        echo=lambda _msg: None,
+        echo=echo,
+        is_interactive=lambda: True,
+    )
+
+    assert result == "fix"
+    assert any("입력을 받을 수 없어" in line for line in lines)
+
+
+def test_decide_final_message_skips_prompt_when_stdin_not_interactive() -> None:
+    def fail_if_called(*_args, **_kwargs):
+        raise AssertionError("should not be called")
+
+    result = decide_final_message(
+        "fix",
+        get_diff_summary=lambda **_kwargs: "modified: a.py (+1/-0)",
+        get_suggestion=fail_if_called,
+        prompt=fail_if_called,
+        is_interactive=lambda: False,
     )
 
     assert result == "fix"
@@ -206,6 +229,7 @@ def test_decide_final_message_uses_configured_min_description_length() -> None:
         get_suggestion=lambda *_args, **_kwargs: "fix: a longer suggested message",
         prompt=make_prompt(""),
         echo=lambda _msg: None,
+        is_interactive=lambda: True,
     )
 
     assert result == "fix: a longer suggested message"
@@ -225,6 +249,7 @@ def test_decide_final_message_passes_configured_model_to_suggestion() -> None:
         get_suggestion=fake_suggestion,
         prompt=make_prompt(""),
         echo=lambda _msg: None,
+        is_interactive=lambda: True,
     )
 
     assert received["model"] == "qwen2.5-coder"
@@ -243,6 +268,7 @@ def test_run_check_rewrites_first_line_when_accepted(tmp_path: Path) -> None:
         echo=lambda _msg: None,
         get_diff_summary=lambda **_kwargs: "modified: a.py (+1/-0)",
         get_suggestion=lambda *_args, **_kwargs: "fix: handle expired session tokens",
+        is_interactive=lambda: True,
     )
 
     content = msg_file.read_text(encoding="utf-8")
@@ -263,3 +289,40 @@ def test_run_check_never_raises_on_missing_file(tmp_path: Path) -> None:
     missing = tmp_path / "does-not-exist"
 
     run_check(missing, echo=lambda _msg: None)
+
+
+def test_run_check_watchdog_forces_exit_when_everything_else_hangs(tmp_path: Path) -> None:
+    """다른 모든 안전장치(EOF 처리, tty 프롬프트 자체 timeout 등)를 다 우회해서 뭔가
+    계속 멈춰 있는 최악의 상황을 흉내낸다. 프로세스 전체를 강제 종료하는 워치독이므로
+    현재 테스트 프로세스를 죽이지 않도록 별도 서브프로세스에서 실행해 검증한다."""
+    msg_file = tmp_path / "MSG"
+    msg_file.write_text("fix\n", encoding="utf-8")
+
+    script = f"""
+from commit_lint_ai.hook import run_check
+
+def hang_forever(_message):
+    import time
+    time.sleep(3600)
+
+run_check(
+    {str(msg_file)!r},
+    prompt=hang_forever,
+    echo=lambda _m: None,
+    get_diff_summary=lambda **_kwargs: "modified: a.py (+1/-0)",
+    get_suggestion=lambda *_a, **_kw: "fix: suggestion",
+    is_interactive=lambda: True,
+    watchdog_seconds=1.0,
+)
+print("reached end")
+"""
+
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        timeout=10,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0
+    assert "reached end" not in result.stdout
