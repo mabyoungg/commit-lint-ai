@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import shutil
 import stat
 import subprocess
+import sys
 from pathlib import Path
 from typing import Callable
 
@@ -10,11 +12,40 @@ from .diff_analyzer import GitCommandError, summarize_staged_changes
 from .heuristic_filter import needs_llm_suggestion
 from .llm_client import suggest_commit_message
 
-_HOOK_SCRIPT = '#!/bin/sh\ncommit-lint-ai check "$1"\n'
-
 
 class HookInstallError(RuntimeError):
     """훅 설치가 실패했을 때 발생한다."""
+
+
+def _resolve_cli_path() -> str | None:
+    """지금 실행 중인 commit-lint-ai 실행 파일의 절대 경로를 찾는다.
+
+    훅은 나중에(다른 쉘, GUI git 클라이언트, 다른 컴퓨터 등) 전혀 다른 PATH
+    환경에서 실행되므로, install_hook 시점에 찾은 절대 경로를 훅에 박아둬야
+    PATH 구성이 달라도 안정적으로 동작한다.
+    """
+    exe = shutil.which("commit-lint-ai")
+    if exe is not None:
+        return str(Path(exe).resolve())
+
+    ext = ".exe" if sys.platform == "win32" else ""
+    candidate = Path(sys.executable).resolve().parent / f"commit-lint-ai{ext}"
+    return str(candidate) if candidate.exists() else None
+
+
+def _build_hook_script() -> str:
+    cli_path = _resolve_cli_path()
+    cmd_line = f'CMD="{cli_path.replace(chr(92), "/")}"\n' if cli_path else 'CMD=""\n'
+    return (
+        "#!/bin/sh\n"
+        f"{cmd_line}"
+        'if [ -n "$CMD" ] && [ -x "$CMD" ]; then\n'
+        '  "$CMD" check "$1"\n'
+        "elif command -v commit-lint-ai >/dev/null 2>&1; then\n"
+        '  commit-lint-ai check "$1"\n'
+        "fi\n"
+        "exit 0\n"
+    )
 
 
 def _resolve_git_dir(cwd: str | None = None) -> Path:
@@ -45,7 +76,7 @@ def install_hook(cwd: str | None = None) -> Path:
     hooks_dir = git_dir / "hooks"
     hooks_dir.mkdir(parents=True, exist_ok=True)
     hook_path = hooks_dir / "commit-msg"
-    hook_path.write_text(_HOOK_SCRIPT, encoding="utf-8", newline="\n")
+    hook_path.write_text(_build_hook_script(), encoding="utf-8", newline="\n")
     hook_path.chmod(hook_path.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
     return hook_path
 

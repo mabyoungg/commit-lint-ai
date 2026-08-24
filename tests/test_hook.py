@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -49,6 +51,45 @@ def test_install_hook_creates_commit_msg_hook(git_repo: Path) -> None:
 def test_install_hook_raises_outside_git_repo(tmp_path: Path) -> None:
     with pytest.raises(HookInstallError):
         install_hook(cwd=str(tmp_path))
+
+
+def test_install_hook_bakes_in_absolute_path_and_falls_back_to_path(git_repo: Path) -> None:
+    hook_path = install_hook(cwd=str(git_repo))
+    content = hook_path.read_text(encoding="utf-8")
+
+    assert 'CMD="' in content
+    assert "command -v commit-lint-ai" in content
+    assert content.strip().endswith("exit 0")
+
+
+def test_installed_hook_never_blocks_commit_when_tool_is_unreachable(git_repo: Path) -> None:
+    """git이 실제로 commit-msg 훅을 실행하는 경로를 재현한다: 설치 시 훅에 박아둔 절대경로가
+    더 이상 존재하지 않고, PATH에도 commit-lint-ai가 없는 최악의 상황에서도 훅 스크립트 자체가
+    항상 exit 0으로 끝나 커밋을 막지 않아야 한다 (F6)."""
+    sh = shutil.which("sh")
+    if sh is None:
+        pytest.skip("POSIX sh를 찾을 수 없어 이 플랫폼에서는 검증할 수 없음")
+
+    hook_path = install_hook(cwd=str(git_repo))
+    lines = hook_path.read_text(encoding="utf-8").splitlines()
+    lines[1] = 'CMD="/nonexistent/commit-lint-ai"'
+    hook_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    msg_file = git_repo / "MSG"
+    msg_file.write_text("fix\n", encoding="utf-8")
+
+    env = dict(os.environ)
+    env["PATH"] = os.path.dirname(sh)  # commit-lint-ai가 있을 수 없는 PATH
+
+    result = subprocess.run(
+        [sh, str(hook_path), str(msg_file)],
+        cwd=str(git_repo),
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0
 
 
 # --- decide_final_message ----------------------------------------------
