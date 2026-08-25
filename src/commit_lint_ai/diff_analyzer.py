@@ -1,11 +1,16 @@
 from __future__ import annotations
 
-import subprocess
 from dataclasses import dataclass
 
+from .git import GitCommandError, run_git
 
-class GitCommandError(RuntimeError):
-    """git 명령 실행이 실패했을 때 발생한다."""
+__all__ = [
+    "FileChange",
+    "GitCommandError",
+    "get_staged_diff",
+    "get_staged_files",
+    "summarize_staged_changes",
+]
 
 
 @dataclass(frozen=True)
@@ -25,29 +30,15 @@ _STATUS_CODES = {
 }
 
 
-def _run_git(args: list[str], cwd: str | None = None) -> str:
-    try:
-        result = subprocess.run(
-            ["git", *args],
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-    except (subprocess.CalledProcessError, FileNotFoundError) as exc:
-        raise GitCommandError(f"git {' '.join(args)} failed") from exc
-    return result.stdout
-
-
 def get_staged_diff(cwd: str | None = None) -> str:
     """`git diff --cached`의 원본 출력을 반환한다."""
-    return _run_git(["diff", "--cached"], cwd=cwd)
+    return run_git(["diff", "--cached"], cwd=cwd)
 
 
 def get_staged_files(cwd: str | None = None) -> list[FileChange]:
     """staged된 변경사항을 파일 단위로 파싱해 반환한다."""
-    numstat = _run_git(["diff", "--cached", "--numstat"], cwd=cwd)
-    name_status = _run_git(["diff", "--cached", "--name-status"], cwd=cwd)
+    numstat = run_git(["diff", "--cached", "--numstat"], cwd=cwd)
+    name_status = run_git(["diff", "--cached", "--name-status"], cwd=cwd)
 
     stats: dict[str, tuple[int, int]] = {}
     for line in numstat.splitlines():
