@@ -20,7 +20,8 @@ _CONVENTIONAL_PREFIX_RE = re.compile(
 )
 
 
-def _extract_subject(message: str) -> str:
+def first_line(message: str) -> str:
+    """커밋 메시지에서 제목 줄(첫 줄)만 뽑아낸다. 비어 있으면 빈 문자열."""
     stripped = message.strip()
     return stripped.splitlines()[0] if stripped else ""
 
@@ -32,7 +33,7 @@ def _extract_description(subject: str) -> str:
 
 def needs_llm_suggestion(message: str, *, min_description_length: int = MIN_DESCRIPTION_LENGTH) -> bool:
     """커밋 메시지가 명백히 부실해 LLM 제안 대상인지 휴리스틱으로 판단한다."""
-    subject = _extract_subject(message)
+    subject = first_line(message)
     if not subject:
         return True
 
