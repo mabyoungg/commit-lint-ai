@@ -3,116 +3,23 @@ from __future__ import annotations
 import os
 import shutil
 import stat
-import subprocess
 import sys
 import threading
-import time
 from pathlib import Path
 from typing import Callable
 
 from .config import Config, load_config
-from .diff_analyzer import GitCommandError, summarize_staged_changes
-from .heuristic_filter import needs_llm_suggestion
+from .diff_analyzer import summarize_staged_changes
+from .git import GitCommandError, resolve_git_dir
+from .heuristic_filter import first_line, needs_llm_suggestion
 from .llm_client import suggest_commit_message
+from .prompt_io import tty_prompt
 
-TTY_PROMPT_TIMEOUT = 30.0
 WATCHDOG_TIMEOUT = 90.0
-
-# stdin을 그대로 읽는 방식. Git Bash(MinTTY)에서는 이 프로세스의 stdin이 실제 터미널까지
-# 파이프로 제대로 연결되어 있어 이 방식이 동작한다.
-_STDIN_READ_SCRIPT = (
-    "import sys\n"
-    "sys.stdout.reconfigure(encoding='utf-8')\n"
-    "try:\n"
-    "    line = sys.stdin.readline()\n"
-    "except OSError:\n"
-    "    line = ''\n"
-    "sys.stdout.write(line)\n"
-)
-
-# 네이티브 콘솔 장치를 직접 여는 방식. PowerShell/cmd처럼 진짜 Win32 콘솔이 붙어 있을 때는
-# 이 프로세스의 stdin이 실제 키보드와 연결되지 않는 경우가 있어, 콘솔 장치(CONIN$)를 직접
-# 열어야 동작한다. MinTTY는 진짜 콘솔이 아니라 파이프 기반이라 이 방식으로는 화면에 보이지
-# 않는 별도 콘솔이 열려버려 동작하지 않는다 — 그래서 stdin 방식과 함께 경쟁시킨다.
-_CONSOLE_READ_SCRIPT = (
-    "import sys\n"
-    "sys.stdout.reconfigure(encoding='utf-8')\n"
-    "try:\n"
-    "    if sys.platform == 'win32':\n"
-    "        tty_in = open('CONIN$', 'r', encoding='utf-8', errors='replace')\n"
-    "    else:\n"
-    "        tty_in = open('/dev/tty', 'r', encoding='utf-8', errors='replace')\n"
-    "    line = tty_in.readline()\n"
-    "except OSError:\n"
-    "    line = ''\n"
-    "sys.stdout.write(line)\n"
-)
 
 
 class HookInstallError(RuntimeError):
     """훅 설치가 실패했을 때 발생한다."""
-
-
-def _tty_prompt(prompt_text: str, *, timeout: float = TTY_PROMPT_TIMEOUT) -> str:
-    """실제 사용자 입력을 받는다. 터미널 종류에 따라 필요한 방식이 다르므로 두 가지를
-    동시에 시도해 먼저 응답이 오는 쪽을 사용한다.
-
-    git이 commit-msg 훅을 실행하는 경로(PowerShell/cmd → git.exe → MSYS의 sh.exe →
-    이 프로그램으로 이어지는 체인)에서는 sys.stdin이 실제 키보드 입력과 연결되지 않는
-    경우가 있다. 반면 Git Bash(MinTTY)는 네이티브 Win32 콘솔이 아니라 파이프 기반
-    터미널이라, 콘솔 장치(CONIN$)를 직접 열면 화면에 보이지 않는 별도 콘솔이 생겨
-    사용자의 실제 입력과 연결되지 않는다. 즉 한쪽 터미널에서 통하는 방식이 다른 쪽
-    터미널에서는 안 통한다. 그래서 stdin 읽기와 콘솔 직접 열기를 별도 프로세스로 동시에
-    시작해 두고, 둘 중 먼저 실제로 응답이 오는 쪽 결과를 사용한다.
-
-    어느 쪽도 timeout 안에 응답하지 않으면(예: 응답할 사람이 없는 CI/스크립트 환경)
-    모두 강제 종료하고 EOFError로 간주해 절대 무한정 대기하지 않는다 (F6, fail-open).
-    """
-    sys.stdout.write(prompt_text)
-    sys.stdout.flush()
-
-    procs: list[subprocess.Popen[str]] = []
-    for script in (_STDIN_READ_SCRIPT, _CONSOLE_READ_SCRIPT):
-        try:
-            procs.append(
-                subprocess.Popen(
-                    [sys.executable, "-c", script],
-                    stdin=None,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.DEVNULL,
-                    text=True,
-                    encoding="utf-8",
-                )
-            )
-        except OSError:
-            pass
-
-    if not procs:
-        raise EOFError
-
-    line = ""
-    deadline = time.monotonic() + timeout
-    try:
-        while time.monotonic() < deadline:
-            for proc in procs:
-                if proc.poll() is not None:
-                    output = proc.stdout.read() if proc.stdout else ""
-                    if output:
-                        line = output
-                        break
-            if line:
-                break
-            time.sleep(0.05)
-    finally:
-        for proc in procs:
-            if proc.poll() is None:
-                proc.kill()
-            if proc.stdout:
-                proc.stdout.close()
-
-    if not line:
-        raise EOFError
-    return line.rstrip("\n")
 
 
 def _resolve_cli_path() -> str | None:
@@ -146,28 +53,10 @@ def _build_hook_script() -> str:
     )
 
 
-def _resolve_git_dir(cwd: str | None = None) -> Path:
-    try:
-        result = subprocess.run(
-            ["git", "rev-parse", "--git-dir"],
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-    except (subprocess.CalledProcessError, FileNotFoundError) as exc:
-        raise GitCommandError("git 저장소를 찾을 수 없습니다") from exc
-
-    git_dir = Path(result.stdout.strip())
-    if not git_dir.is_absolute():
-        git_dir = Path(cwd or ".") / git_dir
-    return git_dir
-
-
 def install_hook(cwd: str | None = None) -> Path:
     """현재 저장소의 .git/hooks/commit-msg에 훅을 설치한다 (F1)."""
     try:
-        git_dir = _resolve_git_dir(cwd)
+        git_dir = resolve_git_dir(cwd)
     except GitCommandError as exc:
         raise HookInstallError(str(exc)) from exc
 
@@ -184,11 +73,6 @@ def _replace_first_line(content: str, new_first_line: str) -> str:
     return f"{new_first_line}\n{rest}" if rest else f"{new_first_line}\n"
 
 
-def _first_line(content: str) -> str:
-    stripped = content.strip()
-    return stripped.splitlines()[0] if stripped else ""
-
-
 def _indent(text: str, prefix: str = "    ") -> str:
     return "\n".join(prefix + line for line in text.splitlines())
 
@@ -197,7 +81,7 @@ def decide_final_message(
     original_message: str,
     *,
     cwd: str | None = None,
-    prompt: Callable[[str], str] = _tty_prompt,
+    prompt: Callable[[str], str] = tty_prompt,
     echo: Callable[[str], None] = print,
     get_diff_summary: Callable[..., str] = summarize_staged_changes,
     get_suggestion: Callable[..., str | None] = suggest_commit_message,
@@ -277,7 +161,7 @@ def run_check(
     commit_msg_file: str | Path,
     *,
     cwd: str | None = None,
-    prompt: Callable[[str], str] = _tty_prompt,
+    prompt: Callable[[str], str] = tty_prompt,
     echo: Callable[[str], None] = print,
     get_diff_summary: Callable[..., str] = summarize_staged_changes,
     get_suggestion: Callable[..., str | None] = suggest_commit_message,
@@ -290,7 +174,7 @@ def run_check(
     path = Path(commit_msg_file)
     try:
         content = path.read_text(encoding="utf-8")
-        original_message = _first_line(content)
+        original_message = first_line(content)
         final_message = decide_final_message(
             original_message,
             cwd=cwd,
