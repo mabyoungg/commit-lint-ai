@@ -3,7 +3,13 @@ from __future__ import annotations
 from typing import Any, Protocol
 
 DEFAULT_MODEL = "llama3.2"
-DEFAULT_TIMEOUT = 3.0
+
+# 모델이 메모리에 올라와 있으면 응답은 1초 안쪽이지만, 언로드된 뒤 첫 호출은 모델을
+# 로드하는 시간이 더해진다(llama3.2 3B 기준 측정값 약 3.7초). 이 값이 너무 짧으면 한동안
+# 커밋을 하지 않아 모델이 내려간 뒤의 첫 커밋마다 제안이 조용히 사라진다. 반대로 너무
+# 길면 실패한 경우 커밋 흐름을 그만큼 붙잡는다. 더 크고 느린 모델을 쓰는 경우는
+# .commitlintai.yml의 timeout으로 늘릴 수 있다.
+DEFAULT_TIMEOUT = 10.0
 WARM_UP_TIMEOUT = 60.0
 
 _SYSTEM_PROMPT = (
