@@ -115,7 +115,9 @@ def decide_final_message(
     except GitCommandError:
         return original_message
 
-    suggestion = get_suggestion(diff_summary, original_message, model=config.model)
+    suggestion = get_suggestion(
+        diff_summary, original_message, model=config.model, timeout=config.timeout
+    )
     if not suggestion:
         return original_message
 

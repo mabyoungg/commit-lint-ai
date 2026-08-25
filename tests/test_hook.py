@@ -235,7 +235,7 @@ def test_decide_final_message_uses_configured_min_description_length() -> None:
     assert result == "fix: a longer suggested message"
 
 
-def test_decide_final_message_passes_configured_model_to_suggestion() -> None:
+def test_decide_final_message_passes_configured_model_and_timeout_to_suggestion() -> None:
     received: dict = {}
 
     def fake_suggestion(diff_summary, original_message, **kwargs):
@@ -244,7 +244,7 @@ def test_decide_final_message_passes_configured_model_to_suggestion() -> None:
 
     decide_final_message(
         "fix",
-        config=Config(model="qwen2.5-coder"),
+        config=Config(model="qwen2.5-coder", timeout=42.0),
         get_diff_summary=lambda **_kwargs: "modified: a.py (+1/-0)",
         get_suggestion=fake_suggestion,
         prompt=make_prompt(""),
@@ -253,6 +253,7 @@ def test_decide_final_message_passes_configured_model_to_suggestion() -> None:
     )
 
     assert received["model"] == "qwen2.5-coder"
+    assert received["timeout"] == 42.0
 
 
 # --- run_check -----------------------------------------------------------

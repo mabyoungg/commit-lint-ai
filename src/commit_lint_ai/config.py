@@ -6,7 +6,7 @@ from pathlib import Path
 import yaml
 
 from .heuristic_filter import MIN_DESCRIPTION_LENGTH
-from .llm_client import DEFAULT_MODEL
+from .llm_client import DEFAULT_MODEL, DEFAULT_TIMEOUT
 
 CONFIG_FILENAME = ".commitlintai.yml"
 
@@ -16,6 +16,7 @@ class Config:
     enabled: bool = True
     model: str = DEFAULT_MODEL
     min_description_length: int = MIN_DESCRIPTION_LENGTH
+    timeout: float = DEFAULT_TIMEOUT
 
 
 def load_config(cwd: str | None = None) -> Config:
@@ -44,6 +45,7 @@ def load_config(cwd: str | None = None) -> Config:
             min_description_length=int(
                 raw.get("min_description_length", defaults.min_description_length)
             ),
+            timeout=float(raw.get("timeout", defaults.timeout)),
         )
     except (TypeError, ValueError):
         return defaults
