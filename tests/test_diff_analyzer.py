@@ -35,6 +35,17 @@ def test_get_staged_diff_contains_added_line(git_repo: Path) -> None:
     assert "+print('hi')" in diff
 
 
+def test_get_staged_diff_reads_non_ascii_content(git_repo: Path) -> None:
+    """git 출력은 UTF-8이다. 인코딩을 지정하지 않으면 Windows에서 로케일 코드페이지
+    (예: cp949)로 디코딩하다 한글에서 UnicodeDecodeError로 실패한다."""
+    (git_repo / "a.py").write_text("print('안녕하세요')\n", encoding="utf-8")
+    subprocess.run(["git", "add", "a.py"], cwd=git_repo, check=True)
+
+    diff = get_staged_diff(cwd=str(git_repo))
+
+    assert "안녕하세요" in diff
+
+
 def test_get_staged_diff_raises_outside_git_repo(tmp_path: Path) -> None:
     with pytest.raises(GitCommandError):
         get_staged_diff(cwd=str(tmp_path))
