@@ -86,6 +86,49 @@ def test_get_staged_files_detects_deleted_file(git_repo: Path) -> None:
     assert changes == [FileChange(path="a.py", status="deleted", insertions=0, deletions=1)]
 
 
+def test_get_staged_files_reports_line_counts_for_renamed_file(git_repo: Path) -> None:
+    """rename은 numstat 기본 출력에서 경로가 '이전 => 새'로 합쳐져 나와, 증감 수치와
+    짝지어지지 않고 +0/-0으로 보고되던 문제를 막는다."""
+    source = git_repo / "old.py"
+    source.write_text("a\nb\nc\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=git_repo, check=True)
+    subprocess.run(["git", "commit", "-m", "init"], cwd=git_repo, check=True)
+
+    subprocess.run(["git", "mv", "old.py", "new.py"], cwd=git_repo, check=True)
+    (git_repo / "new.py").write_text("a\nb\nc\nd\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=git_repo, check=True)
+
+    changes = get_staged_files(cwd=str(git_repo))
+
+    assert changes == [FileChange(path="new.py", status="renamed", insertions=1, deletions=0)]
+
+
+def test_get_staged_files_keeps_non_ascii_path_readable(git_repo: Path) -> None:
+    """기본 출력은 한글 경로를 따옴표 + octal escape로 바꿔버려, 사용자에게도 LLM에게도
+    읽을 수 없는 경로가 전달된다."""
+    (git_repo / "한글 파일.py").write_text("print('hi')\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=git_repo, check=True)
+
+    changes = get_staged_files(cwd=str(git_repo))
+
+    assert changes == [
+        FileChange(path="한글 파일.py", status="added", insertions=1, deletions=0)
+    ]
+
+
+def test_get_staged_files_handles_multiple_files(git_repo: Path) -> None:
+    (git_repo / "a.py").write_text("one\n", encoding="utf-8")
+    (git_repo / "b.py").write_text("two\nthree\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=git_repo, check=True)
+
+    changes = get_staged_files(cwd=str(git_repo))
+
+    assert changes == [
+        FileChange(path="a.py", status="added", insertions=1, deletions=0),
+        FileChange(path="b.py", status="added", insertions=2, deletions=0),
+    ]
+
+
 def test_get_staged_files_empty_when_nothing_staged(git_repo: Path) -> None:
     assert get_staged_files(cwd=str(git_repo)) == []
 
