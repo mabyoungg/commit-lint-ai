@@ -1,10 +1,35 @@
 # commit-lint-ai
 
+[![CI](https://github.com/mabyoungg/commit-lint-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/mabyoungg/commit-lint-ai/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+
+한국어 | **[English](README.en.md)**
+
 Staged diff를 로컬 LLM(Ollama)으로 분석해, 부실한 커밋 메시지에 더 명확한 메시지를 제안하는 비침습적 Git `commit-msg` 훅 도구입니다.
 
-- **로컬 우선**: 모든 분석은 로컬 Ollama 모델로 수행되며 diff/코드가 외부로 전송되지 않습니다.
+```
+$ git commit -m "fix"
+commit-lint-ai: 커밋 메시지가 부실해 보입니다.
+  변경 요약:
+    modified: src/auth.py (+2/-0)
+  제안 메시지: fix: reject login when account is locked
+  [Enter] 제안 채택   [e] 직접 수정   [s] 원본 그대로 진행
+>
+```
+
+- **로컬 우선**: 모든 분석은 로컬 Ollama 모델로 수행되며 diff/코드가 외부로 전송되지 않습니다. API 키도, 토큰 비용도, 텔레메트리도 없습니다.
 - **비침습적**: 형식을 강제하지 않고 제안만 합니다. Enter/e/s로 채택·수정·무시를 직접 선택합니다.
 - **Non-blocking**: Ollama 미설치, 응답 지연, 사용자 중단 등 어떤 상황에서도 커밋을 막지 않습니다(fail-open).
+- **평소엔 느려지지 않음**: 값싼 휴리스틱으로 먼저 걸러, 이미 구체적인 메시지는 LLM을 아예 호출하지 않습니다.
+
+## 왜 또 하나의 커밋 메시지 도구인가
+
+**commitlint는 `fix: fix`를 통과시킵니다.** 형식 검사는 원리적으로 내용의 구체성을 판단할 수 없기 때문입니다.
+
+**AI 커밋 메시지 생성기는 사람이 쓴 메시지를 버립니다.** 하지만 diff는 *무엇이* 바뀌었는지만 알려줄 뿐 *왜* 바뀌었는지는 모릅니다. "고객사에서 발견된 로그인 실패 대응" 같은 맥락은 diff 어디에도 없습니다. 게다가 대부분 코드를 클라우드 API로 전송합니다.
+
+commit-lint-ai는 **원본 메시지를 프롬프트에 함께 넣어** 의도를 보존한 채 구체화하고, **로컬에서만** 동작하며, 최종 선택은 사용자에게 남깁니다. 자세한 비교는 [docs/comparison.md](docs/comparison.md)를 참고하세요.
 
 ## 요구사항
 
@@ -28,7 +53,7 @@ PyPI 배포 후에는 아래 한 줄로 설치할 수 있습니다.
 pipx install commit-lint-ai
 ```
 
-아직 PyPI에 등록되지 않았으므로, 현재는 저장소를 직접 설치해 사용합니다.
+아직 PyPI에 등록되지 않았으므로([로드맵](docs/roadmap.md) 참고), 현재는 저장소를 직접 설치해 사용합니다.
 
 ```bash
 git clone https://github.com/mabyoungg/commit-lint-ai
@@ -57,18 +82,10 @@ commit-lint-ai init --no-warm-up   # 예열 없이 훅만 설치
 ```
 
 > `init`은 `.git/hooks/commit-msg`를 **덮어씁니다.** 이미 사용 중인 `commit-msg` 훅이 있다면 먼저 백업하세요.
-
-이후 부실한 메시지로 커밋하면 훅이 자동으로 개입합니다.
-
-```
-$ git commit -m "fix"
-commit-lint-ai: 커밋 메시지가 부실해 보입니다.
-  변경 요약:
-    modified: src/auth.py (+2/-0)
-  제안 메시지: fix: reject login when account is locked
-  [Enter] 제안 채택   [e] 직접 수정   [s] 원본 그대로 진행
 >
-```
+> 훅은 저장소마다 설치해야 합니다. `.git/hooks/`는 clone으로 복제되지 않습니다.
+
+이후 부실한 메시지로 커밋하면 훅이 자동으로 개입합니다. 그 외의 커밋에서는 아무 일도 일어나지 않습니다.
 
 - 이미 충분히 설명적인 메시지는 LLM 호출 없이 그대로 통과합니다.
 - `commit-lint-ai check <commit_msg_file>`은 훅이 내부적으로 호출하는 명령으로, 직접 실행할 일은 거의 없습니다.
@@ -94,7 +111,20 @@ rm .git/hooks/commit-msg
 
 여기에 더해 프로세스 전체에 **90초** 워치독이 걸려 있어, 예상치 못한 이유로 멈추더라도 원본 메시지를 그대로 둔 채 종료 코드 0으로 끝납니다. 즉 이 도구 때문에 커밋이 막히는 경우는 없습니다.
 
-> 모델이 메모리에 올라와 있으면 응답은 1초 안쪽이지만, 언로드된 뒤 첫 호출에는 모델 로딩 시간이 더해집니다(llama3.2 3B 기준 약 3.7초). 기본 10초는 이를 감안한 값이며, 더 크고 느린 모델을 쓴다면 `timeout`을 늘리세요. 타임아웃을 넘기면 제안 없이 원본 메시지로 그냥 통과합니다. `commit-lint-ai init`의 예열은 첫 커밋에서 이 지연을 없애기 위한 것입니다.
+설계 배경과 7겹의 fail-open 안전장치는 [docs/architecture.md](docs/architecture.md)에 정리되어 있습니다.
+
+## 성능
+
+llama3.2(3.2B, Q4_K_M) / Windows 11 기준 실측값입니다.
+
+| 상황 | 추가 지연 | 빈도 |
+|---|---|---|
+| 구체적인 메시지 (휴리스틱 통과) | 프로세스 기동 시간뿐 | **대부분** |
+| 부실한 메시지 + 모델 상주 | 약 0.45 s | 가끔 |
+| 부실한 메시지 + 콜드스타트 | 약 3.7 s | 드묾 (`init`의 예열로 완화) |
+| Ollama 미실행 / 모델 없음 | 즉시 폴백 | — |
+
+이 저장소 자신의 커밋 22개를 휴리스틱 필터에 넣어본 결과 **0개 판정 / 22개 통과**였습니다. 측정 방법과 재현 코드는 [docs/benchmarks.md](docs/benchmarks.md)에 있습니다.
 
 ## 설정 (`.commitlintai.yml`)
 
@@ -107,12 +137,36 @@ min_description_length: 10    # 설명 부분이 이 길이 미만이면 부실�
 timeout: 10                   # LLM 응답을 기다리는 최대 시간(초)
 ```
 
+각 키의 상세한 동작과 잘못된 값의 처리 방식은 [docs/configuration.md](docs/configuration.md)에 정리되어 있습니다.
+
+## 문서
+
+| | |
+|---|---|
+| [아키텍처](docs/architecture.md) | 설계 원칙, 모듈 구성, fail-open 다층 방어 |
+| [설정 레퍼런스](docs/configuration.md) | `.commitlintai.yml` 전체 키 설명 |
+| [트러블슈팅](docs/troubleshooting.md) | "커밋해도 아무 것도 안 뜬다" 등 |
+| [개발 가이드](docs/development.md) | 환경 설정, 테스트, 자주 하는 작업 |
+| [다른 도구와의 비교](docs/comparison.md) | commitlint / commitizen / aicommits |
+| [성능 실측](docs/benchmarks.md) | 측정값과 재현 방법 |
+| [로드맵](docs/roadmap.md) | 다음 계획과 하지 않을 것 |
+
 ## 개발
 
 ```bash
 pip install -e ".[dev]"
 pytest
 ```
+
+테스트는 Ollama 없이도 전부 통과합니다(LLM 호출은 가짜 객체로 대체). CI는 Ubuntu / macOS / Windows × Python 3.10~3.13의 12개 조합에서 동일한 테스트를 실행합니다.
+
+## 기여
+
+기여를 환영합니다. 절차는 [CONTRIBUTING.md](CONTRIBUTING.md)를, 시작하기 좋은 작업은 [로드맵](docs/roadmap.md#020--사용성)을 참고하세요. 버그 리포트도 훌륭한 기여입니다.
+
+## 프라이버시
+
+코드는 이 컴퓨터 밖으로 나가지 않습니다. 이 도구가 만드는 유일한 네트워크 연결은 로컬 Ollama 데몬입니다. 자세한 내용과 검증 방법은 [SECURITY.md](SECURITY.md)에 있습니다.
 
 ## 라이선스
 
