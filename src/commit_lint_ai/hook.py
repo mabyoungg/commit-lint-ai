@@ -9,6 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .config import Config, load_config
+from .debug import debug
 from .diff_analyzer import summarize_staged_changes
 from .git import GitCommandError, resolve_git_dir
 from .heuristic_filter import first_line, needs_llm_suggestion
@@ -100,25 +101,30 @@ def decide_final_message(
         config = load_config(cwd=cwd)
 
     if not config.enabled:
+        debug("설정에서 비활성화됨 (.commitlintai.yml의 enabled: false)")
         return original_message
 
     if not needs_llm_suggestion(
         original_message, min_description_length=config.min_description_length
     ):
+        debug(f"휴리스틱 통과 - 이미 충분히 구체적인 메시지로 판단함: {original_message!r}")
         return original_message
 
     if not is_interactive():
+        debug("stdin이 터미널이 아니라 제안을 건너뜀 (CI, GUI git 클라이언트 등)")
         return original_message
 
     try:
         diff_summary = get_diff_summary(cwd=cwd)
-    except GitCommandError:
+    except GitCommandError as exc:
+        debug(f"staged 변경을 읽을 수 없어 제안을 건너뜀: {exc}")
         return original_message
 
     suggestion = get_suggestion(
         diff_summary, original_message, model=config.model, timeout=config.timeout
     )
     if not suggestion:
+        debug("제안을 받지 못해 원본 메시지로 진행함")
         return original_message
 
     echo("commit-lint-ai: 커밋 메시지가 부실해 보입니다.")
@@ -190,4 +196,5 @@ def run_check(
         if final_message != original_message:
             path.write_text(_replace_first_line(content, final_message), encoding="utf-8")
     except Exception as exc:  # noqa: BLE001 - 어떤 오류든 커밋을 막지 않아야 한다 (F6)
+        debug(f"처리 중 예외: {type(exc).__name__}: {exc}")
         echo(f"commit-lint-ai: 처리 중 오류가 발생해 원본 메시지로 진행합니다 ({exc})")

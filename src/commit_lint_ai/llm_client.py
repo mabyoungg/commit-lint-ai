@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
+from .debug import debug
+
 DEFAULT_MODEL = "llama3.2"
 
 # 모델이 메모리에 올라와 있으면 응답은 1초 안쪽이지만, 언로드된 뒤 첫 호출은 모델을
@@ -56,16 +58,25 @@ def suggest_commit_message(
                 {"role": "user", "content": build_prompt(diff_summary, original_message)},
             ],
         )
-    except Exception:  # noqa: BLE001 - 호출 실패는 전부 제안 없음으로 흡수한다 (F6)
+    except Exception as exc:  # noqa: BLE001 - 호출 실패는 전부 제안 없음으로 흡수한다 (F6)
+        debug(
+            f"LLM 호출 실패 (model={model}, timeout={timeout}s): "
+            f"{type(exc).__name__}: {exc}. Ollama가 실행 중인지, 모델이 pull되어 있는지 "
+            f"확인하세요. 응답이 느린 것이 원인이라면 .commitlintai.yml의 timeout을 늘리세요."
+        )
         return None
 
     try:
         content = response["message"]["content"]
     except (KeyError, TypeError, IndexError):
+        debug(f"LLM 응답 형식을 해석할 수 없음: {response!r}")
         return None
 
     suggestion = content.strip() if isinstance(content, str) else ""
-    return suggestion or None
+    if not suggestion:
+        debug("LLM이 빈 제안을 반환함")
+        return None
+    return suggestion
 
 
 def warm_up_model(
@@ -86,7 +97,8 @@ def warm_up_model(
     try:
         client.chat(model=model, messages=[{"role": "user", "content": "ping"}])
         return True
-    except Exception:  # noqa: BLE001 - 예열 실패는 알리기만 하고 넘어간다 (F6)
+    except Exception as exc:  # noqa: BLE001 - 예열 실패는 알리기만 하고 넘어간다 (F6)
+        debug(f"모델 예열 실패 (model={model}): {type(exc).__name__}: {exc}")
         return False
 
 

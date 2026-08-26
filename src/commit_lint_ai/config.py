@@ -5,6 +5,7 @@ from pathlib import Path
 
 import yaml
 
+from .debug import debug
 from .heuristic_filter import MIN_DESCRIPTION_LENGTH
 from .llm_client import DEFAULT_MODEL, DEFAULT_TIMEOUT
 
@@ -31,10 +32,12 @@ def load_config(cwd: str | None = None) -> Config:
 
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except yaml.YAMLError:
+    except yaml.YAMLError as exc:
+        debug(f"{path} 문법 오류로 기본 설정을 사용함: {exc}")
         return Config()
 
     if not isinstance(raw, dict):
+        debug(f"{path}의 최상위가 매핑이 아니라 기본 설정을 사용함")
         return Config()
 
     defaults = Config()
@@ -47,5 +50,6 @@ def load_config(cwd: str | None = None) -> Config:
             ),
             timeout=float(raw.get("timeout", defaults.timeout)),
         )
-    except (TypeError, ValueError):
+    except (TypeError, ValueError) as exc:
+        debug(f"{path}의 값 형식이 잘못되어 기본 설정을 사용함: {exc}")
         return defaults
