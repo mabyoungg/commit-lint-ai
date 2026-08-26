@@ -54,6 +54,8 @@ Changelog = "https://github.com/mabyoungg/commit-lint-ai/blob/main/CHANGELOG.md"
 dev = [
     "pytest>=8.0",
     "pytest-mock>=3.14",
+    "pytest-cov>=5.0",
+    "ruff>=0.6",
 ]
 
 [project.scripts]
@@ -61,3 +63,41 @@ commit-lint-ai = "commit_lint_ai.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/commit_lint_ai"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers --strict-config"
+
+[tool.coverage.run]
+source = ["commit_lint_ai"]
+branch = true
+
+[tool.coverage.report]
+# 실제 터미널 서브프로세스를 띄우는 prompt_io는 단위 테스트로 덮기 어려워
+# 전체 수치가 낮게 잡힌다. 회귀를 막을 만큼만 낮게 잡아둔다.
+fail_under = 80
+exclude_also = [
+    "if TYPE_CHECKING:",
+    '\.\.\.',
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle
+    "F",    # pyflakes
+    "I",    # isort
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "SIM",  # flake8-simplify
+    "C4",   # flake8-comprehensions
+    "BLE",  # flake8-blind-except
+    "RUF",  # ruff 고유 규칙
+]
+# BLE001(광범위한 except)은 켜 둔다. 이 도구는 어떤 실패도 커밋을 막아서는 안 되므로
+# (fail-open, F6) 폭넓은 예외 처리가 의도된 설계지만, 그런 지점은 손에 꼽을 만큼만
+# 있어야 하고 각각 사유를 적은 noqa로 명시되어야 한다.
