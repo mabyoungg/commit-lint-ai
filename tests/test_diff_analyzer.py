@@ -111,9 +111,7 @@ def test_get_staged_files_keeps_non_ascii_path_readable(git_repo: Path) -> None:
 
     changes = get_staged_files(cwd=str(git_repo))
 
-    assert changes == [
-        FileChange(path="한글 파일.py", status="added", insertions=1, deletions=0)
-    ]
+    assert changes == [FileChange(path="한글 파일.py", status="added", insertions=1, deletions=0)]
 
 
 def test_get_staged_files_handles_multiple_files(git_repo: Path) -> None:

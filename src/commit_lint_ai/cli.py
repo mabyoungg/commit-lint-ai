@@ -1,3 +1,4 @@
+import contextlib
 import sys
 
 import click
@@ -15,10 +16,8 @@ def _force_utf8_output() -> None:
     깨지는 경우가 있다. 명시적으로 UTF-8로 재설정해 이 문제를 방지한다.
     """
     for stream in (sys.stdout, sys.stderr):
-        try:
+        with contextlib.suppress(AttributeError, ValueError):
             stream.reconfigure(encoding="utf-8")
-        except (AttributeError, ValueError):
-            pass
 
 
 @click.group()
@@ -39,7 +38,7 @@ def init(warm_up: bool) -> None:
     try:
         hook_path = install_hook()
     except HookInstallError as exc:
-        raise click.ClickException(str(exc))
+        raise click.ClickException(str(exc)) from exc
     click.echo(f"commit-lint-ai: 훅을 설치했습니다 ({hook_path})")
 
     if not warm_up:

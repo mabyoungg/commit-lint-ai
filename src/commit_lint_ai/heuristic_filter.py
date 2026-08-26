@@ -4,6 +4,7 @@ import re
 
 MIN_DESCRIPTION_LENGTH = 10
 
+# fmt: off
 VAGUE_DESCRIPTIONS = {
     "fix", "fixes", "fixed", "fixing",
     "update", "updates", "updated", "updating",
@@ -12,6 +13,7 @@ VAGUE_DESCRIPTIONS = {
     "stuff", "test", "cleanup", "refactor",
     "commit", "asdf", "wtf",
 }
+# fmt: on
 
 _CONVENTIONAL_PREFIX_RE = re.compile(
     r"^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)"
@@ -31,7 +33,9 @@ def _extract_description(subject: str) -> str:
     return match.group("description").strip() if match else subject
 
 
-def needs_llm_suggestion(message: str, *, min_description_length: int = MIN_DESCRIPTION_LENGTH) -> bool:
+def needs_llm_suggestion(
+    message: str, *, min_description_length: int = MIN_DESCRIPTION_LENGTH
+) -> bool:
     """커밋 메시지가 명백히 부실해 LLM 제안 대상인지 휴리스틱으로 판단한다."""
     subject = first_line(message)
     if not subject:
@@ -44,6 +48,4 @@ def needs_llm_suggestion(message: str, *, min_description_length: int = MIN_DESC
         return True
     if normalized in VAGUE_DESCRIPTIONS:
         return True
-    if len(description) < min_description_length:
-        return True
-    return False
+    return len(description) < min_description_length

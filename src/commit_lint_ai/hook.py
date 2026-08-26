@@ -5,8 +5,8 @@ import shutil
 import stat
 import sys
 import threading
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from .config import Config, load_config
 from .diff_analyzer import summarize_staged_changes

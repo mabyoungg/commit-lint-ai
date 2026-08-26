@@ -56,7 +56,7 @@ def suggest_commit_message(
                 {"role": "user", "content": build_prompt(diff_summary, original_message)},
             ],
         )
-    except Exception:
+    except Exception:  # noqa: BLE001 - 호출 실패는 전부 제안 없음으로 흡수한다 (F6)
         return None
 
     try:
@@ -86,7 +86,7 @@ def warm_up_model(
     try:
         client.chat(model=model, messages=[{"role": "user", "content": "ping"}])
         return True
-    except Exception:
+    except Exception:  # noqa: BLE001 - 예열 실패는 알리기만 하고 넘어간다 (F6)
         return False
 
 

@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
-
 from commit_lint_ai.llm_client import build_prompt, suggest_commit_message, warm_up_model
 
 

@@ -127,6 +127,4 @@ def summarize_staged_changes(cwd: str | None = None) -> str:
     changes = get_staged_files(cwd=cwd)
     if not changes:
         return "(staged 변경 없음)"
-    return "\n".join(
-        f"{c.status}: {c.path} (+{c.insertions}/-{c.deletions})" for c in changes
-    )
+    return "\n".join(f"{c.status}: {c.path} (+{c.insertions}/-{c.deletions})" for c in changes)

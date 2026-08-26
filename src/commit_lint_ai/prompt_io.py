@@ -6,6 +6,7 @@ git이 commit-msg 훅을 실행하는 경로에서는 터미널 종류에 따라
 
 from __future__ import annotations
 
+import contextlib
 import subprocess
 import sys
 import time
@@ -48,7 +49,7 @@ _READ_SCRIPTS = (_STDIN_READ_SCRIPT, _CONSOLE_READ_SCRIPT)
 def _spawn_readers() -> list[subprocess.Popen[str]]:
     procs: list[subprocess.Popen[str]] = []
     for script in _READ_SCRIPTS:
-        try:
+        with contextlib.suppress(OSError):
             procs.append(
                 subprocess.Popen(
                     [sys.executable, "-c", script],
@@ -59,8 +60,6 @@ def _spawn_readers() -> list[subprocess.Popen[str]]:
                     encoding="utf-8",
                 )
             )
-        except OSError:
-            pass
     return procs
 
 
