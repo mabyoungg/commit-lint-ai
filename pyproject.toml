@@ -9,11 +9,46 @@ description = "Non-blocking git commit-msg hook that suggests clearer messages u
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "mabyoungg" }]
+keywords = [
+    "git",
+    "git-hooks",
+    "commit-msg",
+    "conventional-commits",
+    "commit-message",
+    "llm",
+    "local-llm",
+    "ollama",
+    "cli",
+    "developer-tools",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Version Control :: Git",
+    "Topic :: Utilities",
+    "Typing :: Typed",
+]
 dependencies = [
     "click>=8.1",
     "PyYAML>=6.0",
     "ollama>=0.3",
 ]
+
+[project.urls]
+Homepage = "https://github.com/mabyoungg/commit-lint-ai"
+Documentation = "https://github.com/mabyoungg/commit-lint-ai/tree/main/docs"
+Repository = "https://github.com/mabyoungg/commit-lint-ai"
+Issues = "https://github.com/mabyoungg/commit-lint-ai/issues"
+Changelog = "https://github.com/mabyoungg/commit-lint-ai/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = [
