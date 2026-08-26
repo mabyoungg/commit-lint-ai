@@ -18,9 +18,16 @@ from .prompt_io import tty_prompt
 
 WATCHDOG_TIMEOUT = 90.0
 
+# 설치된 훅이 우리 것인지 알아보는 표식. uninstall이 남의 훅을 지우지 않게 한다.
+HOOK_MARKER = "commit-lint-ai check"
+
 
 class HookInstallError(RuntimeError):
     """훅 설치가 실패했을 때 발생한다."""
+
+
+class HookUninstallError(RuntimeError):
+    """훅 제거가 실패했을 때 발생한다."""
 
 
 def _resolve_cli_path() -> str | None:
@@ -66,6 +73,44 @@ def install_hook(cwd: str | None = None) -> Path:
     hook_path = hooks_dir / "commit-msg"
     hook_path.write_text(_build_hook_script(), encoding="utf-8", newline="\n")
     hook_path.chmod(hook_path.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
+    return hook_path
+
+
+def hook_path_for(cwd: str | None = None) -> Path:
+    """현재 저장소의 commit-msg 훅 경로를 반환한다 (존재 여부와 무관)."""
+    return resolve_git_dir(cwd) / "hooks" / "commit-msg"
+
+
+def uninstall_hook(cwd: str | None = None, *, force: bool = False) -> Path | None:
+    """설치된 commit-msg 훅을 제거한다.
+
+    다른 도구(husky, commitlint 등)가 설치한 훅을 실수로 지우지 않도록, 파일 안에
+    우리 표식이 없으면 지우지 않고 예외를 던진다. `force=True`면 확인 없이 지운다.
+    훅이 애초에 없으면 None을 반환한다.
+    """
+    try:
+        hook_path = hook_path_for(cwd)
+    except GitCommandError as exc:
+        raise HookUninstallError(str(exc)) from exc
+
+    if not hook_path.exists():
+        return None
+
+    if not force:
+        try:
+            content = hook_path.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            raise HookUninstallError(f"훅 파일을 읽을 수 없습니다: {exc}") from exc
+        if HOOK_MARKER not in content:
+            raise HookUninstallError(
+                f"{hook_path}는 commit-lint-ai가 설치한 훅이 아닙니다. "
+                "다른 도구의 훅일 수 있습니다. 그래도 지우려면 --force를 사용하세요."
+            )
+
+    try:
+        hook_path.unlink()
+    except OSError as exc:
+        raise HookUninstallError(f"훅 파일을 지울 수 없습니다: {exc}") from exc
     return hook_path
 
 

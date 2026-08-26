@@ -86,3 +86,45 @@ def test_check_rewrites_message_file(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
     assert result.exit_code == 0
     assert "refresh token rotation" in msg_file.read_text(encoding="utf-8")
+
+
+# --- uninstall -----------------------------------------------------------
+
+
+def test_uninstall_removes_hook(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    monkeypatch.chdir(tmp_path)
+    runner = CliRunner()
+    runner.invoke(main, ["init", "--no-warm-up"])
+
+    result = runner.invoke(main, ["uninstall"])
+
+    assert result.exit_code == 0
+    assert not (tmp_path / ".git" / "hooks" / "commit-msg").exists()
+
+
+def test_uninstall_reports_when_nothing_to_remove(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    monkeypatch.chdir(tmp_path)
+
+    result = CliRunner().invoke(main, ["uninstall"])
+
+    assert result.exit_code == 0
+    assert "제거할 훅이 없습니다" in result.output
+
+
+def test_uninstall_refuses_foreign_hook_without_force(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    monkeypatch.chdir(tmp_path)
+    hook_path = tmp_path / ".git" / "hooks" / "commit-msg"
+    hook_path.write_text('#!/bin/sh\nnpx commitlint --edit "$1"\n', encoding="utf-8")
+
+    result = CliRunner().invoke(main, ["uninstall"])
+
+    assert result.exit_code != 0
+    assert hook_path.exists()
+    assert "--force" in result.output

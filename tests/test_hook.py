@@ -12,9 +12,12 @@ from commit_lint_ai.config import Config
 from commit_lint_ai.diff_analyzer import GitCommandError
 from commit_lint_ai.hook import (
     HookInstallError,
+    HookUninstallError,
     decide_final_message,
+    hook_path_for,
     install_hook,
     run_check,
+    uninstall_hook,
 )
 
 
@@ -327,3 +330,51 @@ print("reached end")
 
     assert result.returncode == 0
     assert "reached end" not in result.stdout
+
+
+# --- uninstall_hook -----------------------------------------------------
+
+
+def test_uninstall_hook_removes_installed_hook(git_repo: Path) -> None:
+    hook_path = install_hook(cwd=str(git_repo))
+
+    removed = uninstall_hook(cwd=str(git_repo))
+
+    assert removed == hook_path
+    assert not hook_path.exists()
+
+
+def test_uninstall_hook_returns_none_when_nothing_installed(git_repo: Path) -> None:
+    assert uninstall_hook(cwd=str(git_repo)) is None
+
+
+def test_uninstall_hook_refuses_to_delete_another_tools_hook(git_repo: Path) -> None:
+    """husky나 commitlint가 설치한 훅을 실수로 지워서는 안 된다."""
+    hook_path = git_repo / ".git" / "hooks" / "commit-msg"
+    hook_path.parent.mkdir(parents=True, exist_ok=True)
+    hook_path.write_text('#!/bin/sh\nnpx commitlint --edit "$1"\n', encoding="utf-8")
+
+    with pytest.raises(HookUninstallError):
+        uninstall_hook(cwd=str(git_repo))
+
+    assert hook_path.exists()
+
+
+def test_uninstall_hook_deletes_foreign_hook_when_forced(git_repo: Path) -> None:
+    hook_path = git_repo / ".git" / "hooks" / "commit-msg"
+    hook_path.parent.mkdir(parents=True, exist_ok=True)
+    hook_path.write_text('#!/bin/sh\nnpx commitlint --edit "$1"\n', encoding="utf-8")
+
+    removed = uninstall_hook(cwd=str(git_repo), force=True)
+
+    assert removed == hook_path
+    assert not hook_path.exists()
+
+
+def test_uninstall_hook_raises_outside_git_repo(tmp_path: Path) -> None:
+    with pytest.raises(HookUninstallError):
+        uninstall_hook(cwd=str(tmp_path))
+
+
+def test_hook_path_for_points_at_commit_msg_hook(git_repo: Path) -> None:
+    assert hook_path_for(cwd=str(git_repo)) == git_repo / ".git" / "hooks" / "commit-msg"

@@ -4,7 +4,7 @@ import sys
 import click
 
 from .config import load_config
-from .hook import HookInstallError, install_hook, run_check
+from .hook import HookInstallError, HookUninstallError, install_hook, run_check, uninstall_hook
 from .llm_client import warm_up_model
 
 
@@ -56,6 +56,21 @@ def init(warm_up: bool) -> None:
             "commit-lint-ai: 모델 예열에 실패했습니다 "
             "(Ollama가 설치/실행 중이 아닐 수 있음). 첫 커밋에서 응답이 느릴 수 있습니다."
         )
+
+
+@main.command()
+@click.option("--force", is_flag=True, help="commit-lint-ai가 설치한 훅이 아니어도 제거한다.")
+def uninstall(force: bool) -> None:
+    """저장소에서 commit-msg 훅을 제거한다."""
+    try:
+        removed = uninstall_hook(force=force)
+    except HookUninstallError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    if removed is None:
+        click.echo("commit-lint-ai: 제거할 훅이 없습니다.")
+    else:
+        click.echo(f"commit-lint-ai: 훅을 제거했습니다 ({removed})")
 
 
 @main.command()
