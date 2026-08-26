@@ -14,6 +14,9 @@ DEFAULT_MODEL = "llama3.2"
 DEFAULT_TIMEOUT = 10.0
 WARM_UP_TIMEOUT = 60.0
 
+# 모델 목록 조회는 추론이 없으므로 짧아도 충분하다 (doctor 진단용).
+LIST_TIMEOUT = 5.0
+
 _SYSTEM_PROMPT = (
     "You are a git commit message assistant. Given a summary of staged changes "
     "and the author's original commit message, suggest a single, clearer commit "
@@ -100,6 +103,23 @@ def warm_up_model(
     except Exception as exc:  # noqa: BLE001 - 예열 실패는 알리기만 하고 넘어간다 (F6)
         debug(f"모델 예열 실패 (model={model}): {type(exc).__name__}: {exc}")
         return False
+
+
+def list_models(*, timeout: float = LIST_TIMEOUT) -> list[str] | None:
+    """로컬 Ollama가 가지고 있는 모델 이름 목록을 반환한다.
+
+    `doctor` 명령의 진단용이다. Ollama에 접근할 수 없으면 빈 목록이 아니라 None을
+    반환해, "모델이 하나도 없음"과 "Ollama가 응답하지 않음"을 구분한다.
+    """
+    try:
+        import ollama
+
+        response = ollama.Client(timeout=timeout).list()
+        models = response["models"]
+        return [m["model"] for m in models]
+    except Exception as exc:  # noqa: BLE001 - 진단 명령이므로 원인만 남기고 넘어간다
+        debug(f"모델 목록 조회 실패: {type(exc).__name__}: {exc}")
+        return None
 
 
 def _default_client(*, timeout: float) -> ChatClient:
