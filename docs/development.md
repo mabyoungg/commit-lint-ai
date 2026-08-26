@@ -1,0 +1,107 @@
+# 개발 가이드
+
+## 환경 설정
+
+Python 3.10 이상이 필요합니다.
+
+```bash
+git clone https://github.com/mabyoungg/commit-lint-ai
+cd commit-lint-ai
+python -m venv .venv
+source .venv/bin/activate       # macOS / Linux
+source .venv/Scripts/activate   # Windows Git Bash
+pip install -e ".[dev]"
+```
+
+편집 가능 설치(`-e`)를 쓰면 코드를 고칠 때마다 재설치할 필요가 없습니다.
+
+## 테스트
+
+```bash
+pytest              # 전체 (72개)
+pytest -q           # 간결한 출력
+pytest tests/test_hook.py -v
+pytest -k rename    # 이름으로 필터
+```
+
+**테스트는 Ollama가 없어도 전부 통과합니다.** LLM 호출은 `FakeChatClient`로 대체되고, git이 필요한 테스트는 `tmp_path`에 임시 저장소를 만들어 실제 `git init`/`git commit`을 실행합니다. 따라서 git은 PATH에 있어야 합니다.
+
+일부 테스트는 POSIX `sh`로 훅 스크립트를 직접 실행합니다. `sh`를 찾을 수 없는 플랫폼에서는 자동으로 skip 처리됩니다.
+
+CI는 Ubuntu / macOS / Windows × Python 3.10~3.13의 12개 조합에서 같은 테스트를 돌립니다([ci.yml](../.github/workflows/ci.yml)).
+
+## 코드 구조
+
+모듈 구성과 설계 의도는 [architecture.md](architecture.md)에 정리되어 있습니다. 핵심만 요약하면,
+
+- 의존 방향이 한 방향(`cli → hook → 나머지 → git`)이고 순환이 없습니다.
+- `hook.decide_final_message()`는 diff 조회·LLM 호출·프롬프트·설정·tty 판정을 전부 **주입 가능한 키워드 인자**로 받습니다. 새 분기를 추가할 때도 실제 git이나 Ollama 없이 테스트할 수 있습니다.
+
+```python
+result = decide_final_message(
+    "fix",
+    config=Config(min_description_length=100),
+    get_diff_summary=lambda **_: "modified: a.py (+1/-0)",
+    get_suggestion=lambda *_a, **_kw: "fix: a longer suggested message",
+    prompt=make_prompt(""),
+    echo=lambda _msg: None,
+    is_interactive=lambda: True,
+)
+```
+
+## 자주 하는 작업
+
+### 휴리스틱 규칙 추가하기
+
+1. `src/commit_lint_ai/heuristic_filter.py`의 `needs_llm_suggestion()`에 조건을 추가합니다.
+2. `VAGUE_DESCRIPTIONS`에 단어만 추가하는 경우라면 집합에 넣으면 끝입니다.
+3. `tests/test_heuristic_filter.py`에 통과/미통과 양쪽 케이스를 모두 추가합니다.
+
+새 규칙은 **거짓 양성(false positive)에 보수적**이어야 합니다. 멀쩡한 메시지에 프롬프트를 띄우는 것이, 부실한 메시지를 놓치는 것보다 훨씬 성가시기 때문입니다.
+
+### 설정 키 추가하기
+
+1. `config.py`의 `Config` 데이터클래스에 필드와 기본값 추가
+2. `load_config()`의 파싱에 `raw.get(...)` 한 줄 추가 — 타입 변환을 `try` 블록 안에 두어야 잘못된 값이 기본값으로 폴백합니다
+3. `tests/test_config.py`에 정상 파싱 케이스와 잘못된 값 폴백 케이스 추가
+4. [configuration.md](configuration.md)와 README에 문서화
+
+### 프롬프트 수정하기
+
+`llm_client.py`의 `_SYSTEM_PROMPT`와 `build_prompt()`입니다. 모델이 설명문을 덧붙이지 않고 제목 줄 하나만 반환하도록 지시하는 부분이 중요합니다. 바꾼 뒤에는 실제 저장소에서 여러 유형의 diff로 직접 확인해 보세요 — 단위 테스트로는 출력 품질을 검증할 수 없습니다.
+
+## 실환경 확인
+
+단위 테스트로 잡히지 않는 문제(터미널별 입력 처리, 콜드스타트 지연, PATH 변화)가 있으므로, 동작을 바꾼 뒤에는 실제 저장소에서 한 번 돌려보는 것을 권합니다.
+
+```bash
+mkdir /tmp/demo && cd /tmp/demo && git init
+commit-lint-ai init
+echo "print('hi')" > a.py && git add a.py
+git commit -m "fix"
+```
+
+확인할 것:
+
+- 제안 프롬프트가 뜨는가
+- Enter / e / s 세 경로가 모두 의도대로 동작하는가
+- Ollama를 끈 상태에서도 커밋이 정상적으로 되는가 (fail-open)
+- `git log -1 --format=%s`로 최종 메시지가 기대와 같은가
+
+## 커밋 메시지 규칙
+
+[Conventional Commits](https://www.conventionalcommits.org/)를 따릅니다.
+
+```
+feat: add model warm-up option to init command
+fix: parse staged changes with -z
+docs: document the timeout setting
+refactor: extract shared git command plumbing into git module
+test: add coverage for rename detection
+```
+
+한 커밋은 **독립적으로 빌드·테스트가 통과하는 상태**여야 합니다. 리팩터링을 여러 커밋으로 나눌 때는 순서에 주의하세요 — 뒤 커밋에서 추가되는 함수를 앞 커밋이 import하면 그 시점의 트리가 깨집니다.
+
+## PR 보내기
+
+절차는 [CONTRIBUTING.md](../CONTRIBUTING.md)에 있습니다.
