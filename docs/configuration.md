@@ -99,6 +99,25 @@ timeout: 30
 
 주의할 점은 값 타입 오류가 **해당 키만이 아니라 전체 설정을** 기본값으로 되돌린다는 것입니다. 설정을 바꿨는데 반영되지 않는다면 다른 키에 오타가 없는지 확인하세요.
 
+## 환경변수
+
+설정 파일과 별개로 환경변수 하나를 인식합니다.
+
+### `COMMIT_LINT_AI_DEBUG`
+
+값이 `1`, `true`, `yes`, `on` 등이면(비어 있음·`0`·`false`·`no`·`off`가 아니면) 폴백이 일어난 이유를 stderr에 출력합니다.
+
+```bash
+COMMIT_LINT_AI_DEBUG=1 git commit -m "fix"
+```
+
+```
+commit-lint-ai[debug]: .commitlintai.yml의 값 형식이 잘못되어 기본 설정을 사용함: could not convert string to float: 'soon'
+commit-lint-ai[debug]: LLM 호출 실패 (model=llama3.2, timeout=10.0s): ConnectError: ...
+```
+
+진단 출력만 추가할 뿐 동작은 바꾸지 않습니다. fail-open은 그대로이며, 출력 자체가 실패하더라도 커밋을 막지 않습니다.
+
 ## 설정 파일의 위치
 
 `.commitlintai.yml`은 **훅이 실행되는 작업 디렉터리**에서 찾습니다. 실질적으로 저장소 루트입니다. 상위 디렉터리를 거슬러 올라가며 찾지 않으므로, 모노레포의 하위 패키지마다 다른 설정을 두는 것은 현재 지원하지 않습니다.

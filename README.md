@@ -90,10 +90,33 @@ commit-lint-ai init --no-warm-up   # 예열 없이 훅만 설치
 - 이미 충분히 설명적인 메시지는 LLM 호출 없이 그대로 통과합니다.
 - `commit-lint-ai check <commit_msg_file>`은 훅이 내부적으로 호출하는 명령으로, 직접 실행할 일은 거의 없습니다.
 
-훅을 제거하려면 설치된 파일을 지우면 됩니다(별도 uninstall 명령은 없습니다).
+설치 상태가 의심스러우면 진단 명령으로 한 번에 확인할 수 있습니다.
 
 ```bash
-rm .git/hooks/commit-msg
+commit-lint-ai doctor
+```
+
+```
+commit-lint-ai 진단
+
+  [ok] 저장소        /path/to/repo
+  [ok] 훅            .git/hooks/commit-msg
+  [ok] 실행 파일     /usr/local/bin/commit-lint-ai
+  [--] 설정          .commitlintai.yml 없음 (기본값 사용)
+       enabled                True
+       model                  llama3.2
+       min_description_length 10
+       timeout                10.0s
+  [ok] Ollama        모델 1개 보유
+  [ok] 모델          llama3.2
+
+문제를 찾지 못했습니다.
+```
+
+훅을 제거하려면 아래 명령을 사용합니다. 다른 도구가 설치한 훅은 실수로 지우지 않도록 보호되며, 그래도 지우려면 `--force`를 붙입니다.
+
+```bash
+commit-lint-ai uninstall
 ```
 
 ## 동작 방식
@@ -112,6 +135,18 @@ rm .git/hooks/commit-msg
 여기에 더해 프로세스 전체에 **90초** 워치독이 걸려 있어, 예상치 못한 이유로 멈추더라도 원본 메시지를 그대로 둔 채 종료 코드 0으로 끝납니다. 즉 이 도구 때문에 커밋이 막히는 경우는 없습니다.
 
 설계 배경과 7겹의 fail-open 안전장치는 [docs/architecture.md](docs/architecture.md)에 정리되어 있습니다.
+
+### 왜 아무 일도 안 일어났는지 알고 싶을 때
+
+fail-open은 안전하지만 실패가 조용합니다. 환경변수를 켜면 어느 단계에서 왜 넘어갔는지 stderr로 알려줍니다. 커밋을 막지 않는 동작은 그대로입니다.
+
+```bash
+COMMIT_LINT_AI_DEBUG=1 git commit -m "fix"
+```
+
+```
+commit-lint-ai[debug]: LLM 호출 실패 (model=llama3.2, timeout=10.0s): ConnectError: ...
+```
 
 ## 성능
 

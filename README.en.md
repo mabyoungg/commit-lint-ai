@@ -69,10 +69,16 @@ commit-lint-ai init --no-warm-up   # install hook only
 
 Then just commit as usual. Nothing happens unless your message looks vague.
 
-To remove the hook:
+Check your setup at any time:
 
 ```bash
-rm .git/hooks/commit-msg
+commit-lint-ai doctor
+```
+
+To remove the hook (hooks installed by other tools are protected; use `--force` to override):
+
+```bash
+commit-lint-ai uninstall
 ```
 
 ## How it works
@@ -88,6 +94,12 @@ Every step below falls back to your original message on failure.
 A 90-second watchdog wraps the whole process. It exits 0 no matter what, so this tool cannot block your commits.
 
 See [docs/architecture.md](docs/architecture.md) for the design, including the seven independent fail-open layers.
+
+Fail-open is safe but quiet. To find out why nothing happened, turn on diagnostics — it still never blocks a commit:
+
+```bash
+COMMIT_LINT_AI_DEBUG=1 git commit -m "fix"
+```
 
 ## Configuration (`.commitlintai.yml`)
 
@@ -134,6 +146,7 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Good start
 ```bash
 pip install -e ".[dev]"
 pytest
+ruff check . && ruff format --check .
 ```
 
 Tests pass without Ollama installed; LLM calls are faked.

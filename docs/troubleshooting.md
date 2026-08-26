@@ -1,6 +1,46 @@
 # 트러블슈팅
 
-이 도구는 **어떤 문제가 생겨도 커밋을 막지 않도록** 설계되어 있습니다(fail-open). 뒤집어 말하면, 문제가 생겼을 때 요란하게 알리는 대신 조용히 넘어갑니다. 그래서 "아무 일도 일어나지 않는" 증상이 가장 흔합니다. 아래 순서대로 확인하세요.
+이 도구는 **어떤 문제가 생겨도 커밋을 막지 않도록** 설계되어 있습니다(fail-open). 뒤집어 말하면, 문제가 생겼을 때 요란하게 알리는 대신 조용히 넘어갑니다. 그래서 "아무 일도 일어나지 않는" 증상이 가장 흔합니다.
+
+## 먼저 이것부터
+
+대부분의 원인은 진단 명령 한 줄로 잡힙니다.
+
+```bash
+commit-lint-ai doctor
+```
+
+```
+commit-lint-ai 진단
+
+  [ok] 저장소        /path/to/repo
+  [!!] 훅            .git/hooks/commit-msg 없음. `commit-lint-ai init`으로 설치하세요.
+  [--] 설정          .commitlintai.yml 없음 (기본값 사용)
+       enabled                True
+       model                  llama3.2
+       min_description_length 10
+       timeout                10.0s
+  [ok] Ollama        모델 1개 보유
+  [!!] 모델          qwen2.5-coder 없음. `ollama pull qwen2.5-coder` 필요. 보유: llama3.2:latest
+
+위의 [!!] 항목을 확인하세요.
+```
+
+`[!!]` 항목이 하나라도 있으면 종료 코드 1로 끝나므로 스크립트에서도 쓸 수 있습니다.
+
+`doctor`가 깨끗한데도 문제가 있다면, 실제 커밋 경로에서 어느 단계를 왜 건너뛰었는지 볼 수 있습니다.
+
+```bash
+COMMIT_LINT_AI_DEBUG=1 git commit -m "fix"
+```
+
+```
+commit-lint-ai[debug]: LLM 호출 실패 (model=llama3.2, timeout=10.0s): ConnectError: ...
+```
+
+이 환경변수는 진단 출력만 추가할 뿐 동작을 바꾸지 않습니다. 커밋은 여전히 막히지 않습니다.
+
+아래는 항목별 수동 확인 절차입니다.
 
 ## 커밋할 때 아무 것도 안 뜬다
 
@@ -129,6 +169,8 @@ rm .git/hooks/commit-msg
 git commit --no-verify -m "..."
 ```
 
+리포트에는 `COMMIT_LINT_AI_DEBUG=1`을 켠 상태의 출력을 함께 넣어주시면 원인 파악이 훨씬 빠릅니다.
+
 ## 기존에 쓰던 commit-msg 훅이 사라졌다
 
 `commit-lint-ai init`은 `.git/hooks/commit-msg`를 **덮어씁니다.** 다른 훅(commitlint, husky 등)을 쓰고 있었다면 그 내용이 사라집니다.
@@ -141,10 +183,14 @@ commit-lint-ai check "$1"
 
 ## 훅 제거
 
-별도의 uninstall 명령은 없습니다. 파일을 지우면 됩니다.
+```bash
+commit-lint-ai uninstall
+```
+
+다른 도구(husky, commitlint 등)가 설치한 훅은 실수로 지우지 않도록 보호됩니다. 그래도 지우려면 `--force`를 붙이세요.
 
 ```bash
-rm .git/hooks/commit-msg
+commit-lint-ai uninstall --force
 ```
 
 도구 자체를 지우려면 설치 방식에 맞춰 제거하세요.

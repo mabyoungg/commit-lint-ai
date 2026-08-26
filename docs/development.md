@@ -18,7 +18,7 @@ pip install -e ".[dev]"
 ## 테스트
 
 ```bash
-pytest              # 전체 (72개)
+pytest              # 전체 (103개)
 pytest -q           # 간결한 출력
 pytest tests/test_hook.py -v
 pytest -k rename    # 이름으로 필터
@@ -28,7 +28,40 @@ pytest -k rename    # 이름으로 필터
 
 일부 테스트는 POSIX `sh`로 훅 스크립트를 직접 실행합니다. `sh`를 찾을 수 없는 플랫폼에서는 자동으로 skip 처리됩니다.
 
-CI는 Ubuntu / macOS / Windows × Python 3.10~3.13의 12개 조합에서 같은 테스트를 돌립니다([ci.yml](../.github/workflows/ci.yml)).
+커버리지를 함께 보려면:
+
+```bash
+pytest --cov --cov-report=term-missing
+```
+
+CI는 80%를 하한선으로 강제합니다. 실제 터미널 서브프로세스를 띄우는 `prompt_io`는 단위 테스트로 덮기 어려워 전체 수치가 낮게 잡히므로, 회귀를 막을 만큼만 낮게 잡아둔 값입니다.
+
+## 린트와 포매팅
+
+[ruff](https://docs.astral.sh/ruff/)를 씁니다. CI에서 두 명령 모두 검사하므로, PR 전에 로컬에서 돌려보세요.
+
+```bash
+ruff check .          # 린트
+ruff check . --fix    # 자동 수정 가능한 것만 수정
+ruff format .         # 포매팅
+ruff format --check . # 포매팅 검사 (CI와 동일)
+```
+
+`BLE001`(광범위한 `except`)은 **켜져 있습니다.** 이 도구의 fail-open 설계상 넓은 예외 처리가 필요한 지점이 있지만, 손에 꼽을 만큼만 있어야 하고 각각 사유를 적은 `noqa`로 명시되어야 하기 때문입니다.
+
+```python
+except Exception:  # noqa: BLE001 - 호출 실패는 전부 제안 없음으로 흡수한다 (F6)
+```
+
+## CI
+
+CI는 세 개의 잡으로 구성됩니다([ci.yml](../.github/workflows/ci.yml)).
+
+| 잡 | 하는 일 |
+|---|---|
+| `ruff` | 린트 + 포매팅 검사 |
+| `pytest` | Ubuntu / macOS / Windows × Python 3.10~3.13의 **12개 조합** |
+| `build` | sdist·wheel 빌드 후 `twine check`로 배포 메타데이터 검증 |
 
 ## 코드 구조
 
@@ -59,6 +92,18 @@ result = decide_final_message(
 
 새 규칙은 **거짓 양성(false positive)에 보수적**이어야 합니다. 멀쩡한 메시지에 프롬프트를 띄우는 것이, 부실한 메시지를 놓치는 것보다 훨씬 성가시기 때문입니다.
 
+### 폴백 지점 추가하기
+
+새로 `return original_message`로 빠지는 경로를 만들었다면 [`debug.py`](../src/commit_lint_ai/debug.py)의 `debug()`로 이유를 남겨주세요. fail-open은 조용해서 안전하지만, 조용한 만큼 사용자가 원인을 알 수 없습니다.
+
+```python
+from .debug import debug
+
+debug("staged 변경을 읽을 수 없어 제안을 건너뜀: ...")
+```
+
+`COMMIT_LINT_AI_DEBUG=1`일 때만 stderr로 나가며, 출력이 실패해도 예외를 던지지 않습니다.
+
 ### 설정 키 추가하기
 
 1. `config.py`의 `Config` 데이터클래스에 필드와 기본값 추가
@@ -79,6 +124,11 @@ mkdir /tmp/demo && cd /tmp/demo && git init
 commit-lint-ai init
 echo "print('hi')" > a.py && git add a.py
 git commit -m "fix"
+```
+
+```bash
+commit-lint-ai doctor                       # 설치 상태 진단
+COMMIT_LINT_AI_DEBUG=1 git commit -m "fix"  # 폴백 이유 확인
 ```
 
 확인할 것:

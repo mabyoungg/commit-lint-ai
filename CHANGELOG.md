@@ -6,6 +6,21 @@
 
 계획된 작업은 [로드맵](docs/roadmap.md)을 참고하세요.
 
+### 추가됨
+
+- **`commit-lint-ai doctor`** — 저장소·훅 설치 상태·훅에 기록된 실행 파일 경로·설정 값·Ollama 응답 여부·모델 존재 여부를 한 번에 진단합니다. 문제가 있으면 종료 코드 1로 끝나 스크립트에서도 쓸 수 있습니다.
+- **`commit-lint-ai uninstall`** — 훅을 제거합니다. 다른 도구(husky, commitlint 등)가 설치한 훅은 표식을 확인해 보호하며, `--force`로만 강제 제거합니다.
+- **`COMMIT_LINT_AI_DEBUG` 환경변수** — 폴백이 일어난 이유를 stderr로 출력합니다. fail-open 동작은 그대로이며, 진단 출력 자체가 실패해도 커밋을 막지 않습니다.
+- `.gitattributes` — 줄바꿈을 LF로 정규화합니다. 훅 스크립트가 CRLF면 POSIX `sh`가 실행하지 못합니다.
+- CI에 린트 잡(`ruff check` + `ruff format --check`)과 배포 패키지 빌드 잡(`python -m build` + `twine check`)을 추가했습니다.
+- 패키지 메타데이터에 classifiers, keywords, 프로젝트 URL을 추가했습니다.
+
+### 변경됨
+
+- ruff를 도입하고 전 코드를 정리했습니다. `BLE001`(광범위한 `except`)은 켜 둔 채, fail-open을 위해 의도적으로 필요한 지점에만 사유를 적은 `noqa`를 남겼습니다.
+- 테스트 커버리지 측정을 추가하고 하한선을 80%로 강제합니다.
+- 테스트 72개 → 103개.
+
 ## [0.1.0] - 2026-08-26
 
 첫 릴리스입니다. 커밋 시점에 staged diff를 로컬 LLM으로 분석해, 부실한 커밋 메시지에 더 명확한 메시지를 제안하는 비침습적 `commit-msg` 훅입니다.

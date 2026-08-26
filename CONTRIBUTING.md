@@ -29,6 +29,7 @@ python -m venv .venv
 source .venv/bin/activate       # Windows Git Bash는 .venv/Scripts/activate
 pip install -e ".[dev]"
 pytest
+ruff check . && ruff format --check .
 ```
 
 자세한 내용은 [docs/development.md](docs/development.md)에 있습니다.
@@ -45,10 +46,12 @@ pytest
 
 2. 코드를 수정하고 **테스트를 함께 추가합니다.**
 
-3. 전체 테스트가 통과하는지 확인합니다.
+3. 테스트와 린트가 통과하는지 확인합니다. CI에서 검사하는 것과 같습니다.
 
    ```bash
    pytest
+   ruff check .
+   ruff format --check .
    ```
 
 4. 동작을 바꿨다면 실제 저장소에서 한 번 확인합니다. 터미널 입력 처리나 콜드스타트 지연처럼 단위 테스트로 드러나지 않는 문제가 있습니다.
@@ -59,7 +62,7 @@ pytest
    git commit -m "fix"
    ```
 
-5. 커밋하고 PR을 엽니다. CI가 12개 환경(Ubuntu / macOS / Windows × Python 3.10~3.13)에서 테스트를 돌립니다.
+5. 커밋하고 PR을 엽니다. CI가 린트, 12개 환경(Ubuntu / macOS / Windows × Python 3.10~3.13) 테스트, 배포 패키지 빌드를 검사합니다.
 
 ## 커밋 메시지
 
@@ -89,7 +92,8 @@ docs: document the timeout setting
 - 공개 함수에는 docstring을 답니다. **무엇을 하는지보다 왜 그렇게 하는지**를 적어주세요. 이 프로젝트의 주석 대부분은 실측이나 버그에서 나온 배경 설명입니다.
 - 새로 만드는 부수 효과(git 호출, LLM 호출, 사용자 입력)는 **주입 가능한 인자**로 받게 만들어 주세요. 테스트가 훨씬 쉬워집니다.
 - 사용자에게 보이는 문자열은 한국어, 코드·주석의 식별자와 커밋 메시지는 영어입니다.
-- 줄 길이는 100자를 기준으로 합니다.
+- 줄 길이는 100자를 기준으로 합니다(`ruff format`이 맞춰줍니다).
+- 새로 만드는 폴백 경로에는 `debug()`로 이유를 남겨주세요. fail-open은 조용해서 안전하지만, 조용한 만큼 사용자가 원인을 알 수 없습니다.
 
 ## 테스트
 
@@ -97,6 +101,7 @@ docs: document the timeout setting
 - 새 기능에는 정상 경로와 실패 경로를 모두 넣어주세요. 특히 실패 경로가 커밋을 막지 않는지 확인하는 테스트가 중요합니다.
 - 테스트는 Ollama 없이 통과해야 합니다. LLM 호출은 `FakeChatClient` 같은 가짜 객체로 대체하세요.
 - 테스트 이름은 `test_<대상>_<기대 동작>` 형태로, 무엇을 보장하는지 드러나게 지어주세요.
+- 커버리지 하한선은 80%입니다. `pytest --cov`로 확인할 수 있습니다.
 
 ## 버그 리포트
 
