@@ -1,0 +1,71 @@
+name: 버그 리포트 (Bug report)
+description: 훅이 기대와 다르게 동작하거나 오류가 발생했을 때 알려주세요.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        커밋이 **막히는** 문제라면 fail-open 설계(F6) 위반이므로 최우선으로 처리합니다.
+        재현에 필요한 최소 정보를 채워주세요.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 무슨 일이 있었나요?
+      description: 기대한 동작과 실제 동작을 함께 적어주세요.
+      placeholder: |
+        기대: "fix"로 커밋하면 제안 프롬프트가 뜬다
+        실제: 아무 것도 뜨지 않고 그대로 커밋된다
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 재현 방법
+      description: 실행한 명령을 순서대로 적어주세요.
+      placeholder: |
+        1. commit-lint-ai init
+        2. echo x > a.py && git add a.py
+        3. git commit -m "fix"
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: config
+    attributes:
+      label: .commitlintai.yml 내용
+      description: 설정 파일을 쓰고 있다면 그대로 붙여넣어 주세요. 없으면 비워두세요.
+      render: yaml
+
+  - type: input
+    id: os
+    attributes:
+      label: 운영체제 / 터미널
+      placeholder: "Windows 11 / Git Bash, macOS 14 / iTerm2, Ubuntu 24.04 / bash"
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: 버전 정보
+      description: "`commit-lint-ai --version`, `python --version`, `git --version`, `ollama --version`"
+      placeholder: "commit-lint-ai 0.1.0 / Python 3.12.3 / git 2.45.1 / ollama 0.3.12"
+    validations:
+      required: true
+
+  - type: input
+    id: model
+    attributes:
+      label: 사용 중인 Ollama 모델
+      placeholder: llama3.2
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 출력 / 오류 메시지
+      description: 터미널에 표시된 내용을 붙여넣어 주세요.
+      render: shell

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 사용법 질문 / 트러블슈팅
+    url: https://github.com/mabyoungg/commit-lint-ai/blob/main/docs/troubleshooting.md
+    about: 훅이 동작하지 않거나 제안이 뜨지 않을 때 먼저 확인해 보세요.
+  - name: 기여 방법
+    url: https://github.com/mabyoungg/commit-lint-ai/blob/main/CONTRIBUTING.md
+    about: 개발 환경 설정과 PR 절차를 안내합니다.

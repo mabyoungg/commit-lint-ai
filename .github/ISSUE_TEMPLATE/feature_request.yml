@@ -1,0 +1,39 @@
+name: 기능 제안 (Feature request)
+description: 새로운 기능이나 개선 아이디어를 제안합니다.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        제안 전에 [설계 원칙](https://github.com/mabyoungg/commit-lint-ai/blob/main/docs/architecture.md)을 한 번 확인해 주세요.
+        **로컬 우선**, **fail-open**, **비강제 제안** 세 가지는 이 프로젝트의 전제입니다.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 어떤 문제를 겪고 있나요?
+      description: 기능 자체보다, 그 기능이 없어서 불편한 상황을 먼저 적어주세요.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 제안하는 해결 방법
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 검토해 본 다른 방법
+      description: 설정으로 해결 가능한지, 기존 도구로 대체 가능한지 등.
+
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: 설계 원칙 확인
+      options:
+        - label: 이 제안은 diff/코드를 외부 네트워크로 전송하지 않습니다 (로컬 우선).
+        - label: 이 제안은 실패하더라도 커밋을 막지 않습니다 (fail-open).
