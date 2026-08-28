@@ -47,10 +47,18 @@ def main() -> None:
 def init(warm_up: bool) -> None:
     """저장소에 commit-msg 훅을 설치한다."""
     try:
-        hook_path = install_hook()
+        result = install_hook()
     except HookInstallError as exc:
         raise click.ClickException(str(exc)) from exc
-    click.echo(f"commit-lint-ai: 훅을 설치했습니다 ({hook_path})")
+
+    if result.backup_path is not None:
+        click.echo(
+            f"commit-lint-ai: 이미 있던 commit-msg 훅을 {result.backup_path}로 백업했습니다."
+        )
+        click.echo(
+            "  그 훅은 더 이상 실행되지 않습니다. 되돌리려면 백업 파일을 원래 이름으로 옮기세요."
+        )
+    click.echo(f"commit-lint-ai: 훅을 설치했습니다 ({result.hook_path})")
 
     if not warm_up:
         return

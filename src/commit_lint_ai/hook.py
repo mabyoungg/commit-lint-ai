@@ -6,6 +6,7 @@ import stat
 import sys
 import threading
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from .config import Config, load_config
@@ -28,6 +29,14 @@ class HookInstallError(RuntimeError):
 
 class HookUninstallError(RuntimeError):
     """훅 제거가 실패했을 때 발생한다."""
+
+
+@dataclass(frozen=True)
+class InstallResult:
+    """훅 설치 결과. 기존 훅을 백업했다면 그 경로도 함께 담는다."""
+
+    hook_path: Path
+    backup_path: Path | None = None
 
 
 def _resolve_cli_path() -> str | None:
@@ -61,8 +70,54 @@ def _build_hook_script() -> str:
     )
 
 
-def install_hook(cwd: str | None = None) -> Path:
-    """현재 저장소의 .git/hooks/commit-msg에 훅을 설치한다 (F1)."""
+def _next_backup_path(hook_path: Path) -> Path:
+    """아직 쓰이지 않은 백업 경로를 고른다.
+
+    이미 백업이 있으면 덮어쓰지 않고 번호를 붙인다. init을 여러 번 실행하더라도
+    맨 처음 백업(진짜 원본일 가능성이 높은 쪽)이 사라져서는 안 되기 때문이다.
+    """
+    candidate = hook_path.with_name(f"{hook_path.name}.backup")
+    counter = 1
+    while candidate.exists():
+        candidate = hook_path.with_name(f"{hook_path.name}.backup.{counter}")
+        counter += 1
+    return candidate
+
+
+def _back_up_foreign_hook(hook_path: Path) -> Path | None:
+    """다른 도구가 설치한 훅이 있으면 옆으로 옮기고 그 경로를 반환한다.
+
+    husky나 commitlint의 훅을 말없이 날려버리면 사용자는 무엇이 사라졌는지조차
+    알 수 없다. 설치를 거부하는 대신 백업해 두는 쪽을 택한 것은, 그렇게 하면
+    아무것도 잃지 않으면서 init의 정상 경로도 막지 않기 때문이다. 우리가 설치한
+    훅이면 되살릴 내용이 없으므로 백업하지 않는다.
+    """
+    if not hook_path.exists():
+        return None
+
+    try:
+        content = hook_path.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        raise HookInstallError(f"기존 훅 파일을 읽을 수 없습니다: {exc}") from exc
+
+    if HOOK_MARKER in content:
+        return None
+
+    backup_path = _next_backup_path(hook_path)
+    try:
+        hook_path.replace(backup_path)
+    except OSError as exc:
+        raise HookInstallError(
+            f"기존 훅을 {backup_path}로 백업하지 못해 설치를 중단했습니다: {exc}"
+        ) from exc
+    return backup_path
+
+
+def install_hook(cwd: str | None = None) -> InstallResult:
+    """현재 저장소의 .git/hooks/commit-msg에 훅을 설치한다 (F1).
+
+    다른 도구가 설치한 훅이 이미 있으면 덮어쓰지 않고 옆으로 백업한다.
+    """
     try:
         git_dir = resolve_git_dir(cwd)
     except GitCommandError as exc:
@@ -71,9 +126,12 @@ def install_hook(cwd: str | None = None) -> Path:
     hooks_dir = git_dir / "hooks"
     hooks_dir.mkdir(parents=True, exist_ok=True)
     hook_path = hooks_dir / "commit-msg"
+
+    backup_path = _back_up_foreign_hook(hook_path)
+
     hook_path.write_text(_build_hook_script(), encoding="utf-8", newline="\n")
     hook_path.chmod(hook_path.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
-    return hook_path
+    return InstallResult(hook_path=hook_path, backup_path=backup_path)
 
 
 def hook_path_for(cwd: str | None = None) -> Path:

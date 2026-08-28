@@ -66,6 +66,23 @@ def test_init_reports_warm_up_failure(tmp_path: Path, monkeypatch: pytest.Monkey
     assert "예열에 실패" in result.output
 
 
+def test_init_reports_backed_up_hook(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """다른 도구의 훅을 백업했다면 사용자가 그 사실을 알아야 한다."""
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    monkeypatch.chdir(tmp_path)
+    hook_path = tmp_path / ".git" / "hooks" / "commit-msg"
+    hook_path.parent.mkdir(parents=True, exist_ok=True)
+    hook_path.write_text(
+        "#!/bin/sh" + chr(10) + "npx commitlint --edit $1" + chr(10), encoding="utf-8"
+    )
+
+    result = CliRunner().invoke(main, ["init", "--no-warm-up"])
+
+    assert result.exit_code == 0
+    assert "commit-msg.backup" in result.output
+    assert (tmp_path / ".git" / "hooks" / "commit-msg.backup").exists()
+
+
 def test_init_fails_outside_git_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     runner = CliRunner()
