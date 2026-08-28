@@ -14,7 +14,7 @@ commit-lint-ai가 어디로 가려는지, 그리고 **어디로는 가지 않는
 - [x] `.commitlintai.yml` 설정 (enabled, model, min_description_length, timeout)
 - [x] 7겹 fail-open 안전장치
 - [x] 모델 예열로 콜드스타트 완화
-- [x] Windows / macOS / Linux 지원, 103개 테스트
+- [x] Windows / macOS / Linux 지원, 108개 테스트
 
 ## 0.2.0 — 사용성
 
@@ -23,7 +23,7 @@ commit-lint-ai가 어디로 가려는지, 그리고 **어디로는 가지 않는
 - [x] **`doctor` 명령** — Ollama 실행 여부, 모델 존재 여부, 훅 설치 상태, 설정 유효성을 한 번에 진단
 - [x] **디버그 모드** — `COMMIT_LINT_AI_DEBUG=1`일 때 폴백 원인을 stderr에 출력 (fail-open은 그대로 유지)
 - [x] **`uninstall` 명령** — 다른 도구가 설치한 훅은 보호하고, `--force`로만 강제 제거
-- [ ] **기존 훅 보호** — `init`이 기존 `commit-msg` 훅을 덮어쓰기 전에 백업하거나 경고
+- [x] **기존 훅 보호** — `init`이 다른 도구의 `commit-msg` 훅을 `commit-msg.backup`으로 백업한 뒤 설치
 - [ ] **PyPI 배포** — `pipx install commit-lint-ai` 한 줄 설치
 
 ## 0.3.0 — 제안 품질
@@ -60,6 +60,6 @@ commit-lint-ai가 어디로 가려는지, 그리고 **어디로는 가지 않는
 
 ## 기여하기
 
-`0.2.0`의 **기존 훅 보호**와 `0.3.0`의 **한국어 제안 옵션**이 첫 기여로 적당합니다. 코드 범위가 좁고 테스트하기 쉽습니다.
+`0.3.0`의 **한국어 제안 옵션**과 **diff 요약 개선**이 첫 기여로 적당합니다. 코드 범위가 좁고 테스트하기 쉽습니다.
 
 절차는 [CONTRIBUTING.md](../CONTRIBUTING.md)를 참고하세요.

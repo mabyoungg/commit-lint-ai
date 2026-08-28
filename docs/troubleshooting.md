@@ -171,11 +171,23 @@ git commit --no-verify -m "..."
 
 리포트에는 `COMMIT_LINT_AI_DEBUG=1`을 켠 상태의 출력을 함께 넣어주시면 원인 파악이 훨씬 빠릅니다.
 
-## 기존에 쓰던 commit-msg 훅이 사라졌다
+## 기존에 쓰던 commit-msg 훅이 안 돌아간다
 
-`commit-lint-ai init`은 `.git/hooks/commit-msg`를 **덮어씁니다.** 다른 훅(commitlint, husky 등)을 쓰고 있었다면 그 내용이 사라집니다.
+`commit-lint-ai init`은 다른 도구의 훅을 지우지 않고 **백업**합니다. 설치할 때 아래 메시지가 나왔다면 원본은 그대로 남아 있습니다.
 
-husky를 쓰는 저장소라면 `.husky/commit-msg`에 아래 줄을 추가하는 편이 낫습니다.
+```
+commit-lint-ai: 이미 있던 commit-msg 훅을 .git/hooks/commit-msg.backup로 백업했습니다.
+```
+
+되돌리려면 백업 파일을 원래 이름으로 옮기면 됩니다.
+
+```bash
+mv .git/hooks/commit-msg.backup .git/hooks/commit-msg
+```
+
+백업이 여러 개면 번호가 붙습니다(`commit-msg.backup`, `commit-msg.backup.1`, …). **번호 없는 것이 가장 오래된 백업**이며, 진짜 원본일 가능성이 높습니다.
+
+두 훅을 함께 쓰고 싶다면 한쪽 스크립트에서 다른 쪽을 호출하면 됩니다. husky를 쓰는 저장소라면 `.husky/commit-msg`에 아래 줄을 추가하는 편이 낫습니다.
 
 ```sh
 commit-lint-ai check "$1"

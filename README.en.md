@@ -65,7 +65,7 @@ commit-lint-ai init                # install hook + warm up the model
 commit-lint-ai init --no-warm-up   # install hook only
 ```
 
-> `init` **overwrites** `.git/hooks/commit-msg`. Back up any existing hook first.
+> If another tool's `commit-msg` hook is already there (husky, commitlint), it is **backed up automatically** to `commit-msg.backup` before installing. The backed-up hook no longer runs — move it back to restore it.
 
 Then just commit as usual. Nothing happens unless your message looks vague.
 

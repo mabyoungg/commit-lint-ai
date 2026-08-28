@@ -81,7 +81,7 @@ commit-lint-ai init            # 훅 설치 + 모델 예열
 commit-lint-ai init --no-warm-up   # 예열 없이 훅만 설치
 ```
 
-> `init`은 `.git/hooks/commit-msg`를 **덮어씁니다.** 이미 사용 중인 `commit-msg` 훅이 있다면 먼저 백업하세요.
+> 이미 다른 도구(husky, commitlint 등)의 `commit-msg` 훅이 있다면 `commit-msg.backup`으로 **자동 백업**한 뒤 설치합니다. 백업된 훅은 더 이상 실행되지 않으므로, 되돌리려면 백업 파일을 원래 이름으로 옮기세요.
 >
 > 훅은 저장소마다 설치해야 합니다. `.git/hooks/`는 clone으로 복제되지 않습니다.
 
