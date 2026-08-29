@@ -13,7 +13,10 @@ $ git commit -m "fix"
 commit-lint-ai: 커밋 메시지가 부실해 보입니다.
   변경 요약:
     modified: src/auth.py (+2/-0)
-  제안 메시지: fix: reject login when account is locked
+      @@ def login(user, password):
+      +    if user.is_locked:
+      +        raise AccountLocked(user.id)
+  제안 메시지: fix: reject login when the account is locked
   [Enter] 제안 채택   [e] 직접 수정   [s] 원본 그대로 진행
 >
 ```
@@ -88,7 +91,7 @@ Every step below falls back to your original message on failure.
 1. **Config** — `enabled: false` in `.commitlintai.yml` short-circuits everything.
 2. **Heuristics** — Flags a message if it's empty, is a single vague word (`fix`, `wip`, `update`, …), or its description is shorter than `min_description_length`. Conventional Commits prefixes are excluded from the length check. Anything else passes without calling the LLM.
 3. **Interactivity check** — If stdin isn't a TTY (CI, GUI Git clients), it passes silently rather than prompting nobody.
-4. **Suggestion** — Sends a summary of staged changes plus your original message to the local model. Gives up after `timeout` (default 10s).
+4. **Suggestion** — Sends a summary of staged changes — per-file status, line counts, and **an excerpt of the lines that actually changed** — plus your original message to the local model. The excerpt is capped at 4,000 characters, so even a fifty-file commit keeps the prompt small. Gives up after `timeout` (default 10s).
 5. **Your choice** — Enter / `e` / `s`. Falls back after 30s of no input.
 
 A 90-second watchdog wraps the whole process. It exits 0 no matter what, so this tool cannot block your commits.

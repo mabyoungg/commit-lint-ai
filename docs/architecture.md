@@ -63,7 +63,7 @@ src/commit_lint_ai/
 ├── cli.py              # click 진입점 (init, check). stdout UTF-8 강제
 ├── hook.py             # 훅 설치 + 최종 메시지 결정 로직 + 워치독
 ├── heuristic_filter.py # LLM 호출 여부를 정하는 경량 규칙 엔진
-├── diff_analyzer.py    # staged diff 파싱 및 파일별 요약
+├── diff_analyzer.py    # staged diff 파싱, 파일별 요약과 변경 줄 발췌
 ├── llm_client.py       # Ollama 호출, 프롬프트, 모델 예열
 ├── config.py           # .commitlintai.yml 파싱 및 기본값
 ├── git.py              # git 서브프로세스 실행 공통 처리
@@ -82,7 +82,7 @@ src/commit_lint_ai/
 
 Conventional Commits 접두사(`feat:`, `fix(auth)!:` 등)는 정규식으로 떼어낸 뒤 **설명 부분만** 길이를 잽니다. `fix: ok`가 짧다고 판정되어야지, `fix:` 다섯 글자가 길이에 보태져서는 안 되기 때문입니다.
 
-**`diff_analyzer.py`** — `git diff --cached`를 두 번(`--numstat`, `--name-status`) 실행해 경로·상태·증감 수치를 합칩니다. 두 명령 모두 `-z`로 실행하는데, 여기에는 실측으로 발견한 두 가지 이유가 있습니다.
+**`diff_analyzer.py`** — `git diff --cached`를 두 번(`--numstat`, `--name-status`) 실행해 경로·상태·증감 수치를 합치고, 원본 diff에서 **실제로 바뀐 줄**을 뽑아 함께 넘깁니다. 두 명령 모두 `-z`로 실행하는데, 여기에는 실측으로 발견한 두 가지 이유가 있습니다.
 
 - 기본 출력은 비 ASCII 경로를 `"src/\355\225\234\352\270\200.py"` 같은 octal escape로 감싸버립니다. 이 문자열이 사용자 화면과 LLM 프롬프트에 그대로 들어가면 양쪽 모두 파일을 식별할 수 없습니다.
 - 이름이 바뀐 파일은 `--numstat`이 경로를 `old.py => new.py`(또는 `src/{old.py => new.py}`) 형태로 합쳐서 출력합니다. `--name-status`의 경로와 문자열이 달라져 매칭에 실패하고, 결과적으로 모든 rename이 `+0/-0`으로 보고됩니다.

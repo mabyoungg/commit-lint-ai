@@ -13,7 +13,10 @@ $ git commit -m "fix"
 commit-lint-ai: 커밋 메시지가 부실해 보입니다.
   변경 요약:
     modified: src/auth.py (+2/-0)
-  제안 메시지: fix: reject login when account is locked
+      @@ def login(user, password):
+      +    if user.is_locked:
+      +        raise AccountLocked(user.id)
+  제안 메시지: fix: reject login when the account is locked
   [Enter] 제안 채택   [e] 직접 수정   [s] 원본 그대로 진행
 >
 ```
@@ -129,7 +132,7 @@ commit-lint-ai uninstall
    - `fix`, `update`, `wip`, `temp`, `misc`, `cleanup` 등 관용적으로 쓰이는 모호한 단어 하나로만 되어 있음
    - 설명 부분의 길이가 `min_description_length` 미만 (Conventional Commits 접두사 `feat:`, `fix(scope):` 등은 길이 계산에서 제외됩니다)
 3. **입력 가능 여부 확인** — stdin이 터미널이 아니면(CI, 일부 GUI Git 클라이언트 등 물어볼 사람이 없는 환경) 제안 없이 조용히 통과시킵니다.
-4. **LLM 제안** — staged diff 요약과 원본 메시지를 로컬 Ollama 모델에 보내 제안을 받습니다. Ollama가 없거나 `timeout`(기본 **10초**) 안에 응답하지 않으면 제안을 건너뜁니다.
+4. **LLM 제안** — staged diff 요약(파일별 상태·증감 수치와 **실제로 바뀐 줄의 발췌**)과 원본 메시지를 로컬 Ollama 모델에 보내 제안을 받습니다. 발췌에는 4,000자 상한이 있어 파일이 수십 개인 커밋에서도 프롬프트가 커지지 않습니다. Ollama가 없거나 `timeout`(기본 **10초**) 안에 응답하지 않으면 제안을 건너뜁니다.
 5. **선택** — 프롬프트에서 Enter/e/s를 입력합니다. **30초** 동안 입력이 없으면 원본 메시지로 진행합니다.
 
 여기에 더해 프로세스 전체에 **90초** 워치독이 걸려 있어, 예상치 못한 이유로 멈추더라도 원본 메시지를 그대로 둔 채 종료 코드 0으로 끝납니다. 즉 이 도구 때문에 커밋이 막히는 경우는 없습니다.

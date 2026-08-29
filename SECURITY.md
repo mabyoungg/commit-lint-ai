@@ -21,18 +21,26 @@ grep -rn "requests\|urllib\|httpx\|http://\|https://" src/
 
 | 데이터 | 전달 대상 | 비고 |
 |---|---|---|
-| staged diff 요약 (파일 경로, 변경 상태, 증감 줄 수) | 로컬 Ollama | 파일 **내용**은 전달하지 않습니다 |
+| staged diff 요약 (파일 경로, 변경 상태, 증감 줄 수) | 로컬 Ollama | |
+| **실제로 바뀐 줄의 발췌** | 로컬 Ollama | 무엇이 바뀌었는지 모르면 쓸 만한 제안이 나오지 않습니다 |
 | 원본 커밋 메시지 | 로컬 Ollama | 의도를 보존하기 위해 함께 전달 |
 | 그 외 전부 | — | 전송 없음 |
 
-현재 LLM에 전달되는 것은 아래 형태의 요약입니다. 코드 본문은 포함되지 않습니다.
+현재 LLM에 전달되는 것은 아래 형태의 요약입니다.
 
 ```
 modified: src/auth.py (+2/-0)
+  @@ def login(user, password):
+  +    if user.is_locked:
+  +        raise AccountLocked(user.id)
 added: tests/test_auth.py (+31/-0)
+  +def test_locked_account_cannot_log_in():
+  … (24줄 더)
 ```
 
-`get_staged_diff()`는 원본 diff를 반환할 수 있지만, 제안 생성 경로에서는 사용하지 않습니다.
+**추가·삭제된 줄이 포함됩니다.** 파일 경로와 줄 수만으로는 모델이 무엇이 바뀌었는지 알 수 없어 제안이 뻔한 문장으로 수렴하기 때문입니다. 바뀌지 않은 주변 코드는 보내지 않으며, 전체 발췌에는 4,000자 상한이 있습니다.
+
+이 데이터가 나가는 곳은 여전히 **로컬 Ollama 하나뿐**입니다. 그래도 코드가 로컬 모델에조차 들어가는 것이 곤란한 환경이라면, `.commitlintai.yml`에 `enabled: false`를 두거나 훅을 설치하지 마세요.
 
 디스크에도 아무 것도 남기지 않습니다. 캐시 파일, 로그 파일, 히스토리 파일을 만들지 않으며, 쓰기 작업은 `init` 시점의 `.git/hooks/commit-msg` 생성과 사용자가 제안을 채택했을 때의 커밋 메시지 파일 수정 두 가지뿐입니다.
 
