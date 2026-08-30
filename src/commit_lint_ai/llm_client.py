@@ -36,6 +36,31 @@ class ChatClient(Protocol):
     def chat(self, *, model: str, messages: list[dict[str, str]]) -> Any: ...
 
 
+_WRAPPING_QUOTES = ("`", '"', "'")
+
+
+def _clean_suggestion(content: str) -> str:
+    """모델 응답에서 커밋 제목 한 줄만 뽑아낸다.
+
+    설명 없이 제목만 달라고 지시해도 모델은 종종 백틱이나 따옴표로 감싸거나 여러 줄로
+    답한다. 그대로 두면 그 장식이 커밋 메시지에 그대로 박힌다. 두 겹으로 감싸는 경우도
+    있어 한 번만 벗기면 부족하다.
+    """
+    stripped = content.strip()
+    if not stripped:
+        return ""
+
+    line = stripped.splitlines()[0].strip()
+    for _ in range(2):
+        for quote in _WRAPPING_QUOTES:
+            if len(line) > 1 and line.startswith(quote) and line.endswith(quote):
+                line = line[1:-1].strip()
+                break
+        else:
+            break
+    return line
+
+
 def build_prompt(diff_summary: str, original_message: str) -> str:
     return (
         f"Original commit message: {original_message}\n\n"
@@ -82,7 +107,7 @@ def suggest_commit_message(
         debug(f"LLM 응답 형식을 해석할 수 없음: {response!r}")
         return None
 
-    suggestion = content.strip() if isinstance(content, str) else ""
+    suggestion = _clean_suggestion(content) if isinstance(content, str) else ""
     if not suggestion:
         debug("LLM이 빈 제안을 반환함")
         return None

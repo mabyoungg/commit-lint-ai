@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from commit_lint_ai.llm_client import build_prompt, suggest_commit_message, warm_up_model
 
 
@@ -99,3 +101,33 @@ def test_warm_up_model_returns_false_on_client_exception() -> None:
     result = warm_up_model(client=client)
 
     assert result is False
+
+
+# --- 응답 정리 --------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("`fix: add retry`", "fix: add retry"),
+        ('"fix: add retry"', "fix: add retry"),
+        ("'fix: add retry'", "fix: add retry"),
+        ('`"fix: add retry"`', "fix: add retry"),
+        ("  fix: add retry  ", "fix: add retry"),
+        ("fix: add retry\n\nThis change adds a retry helper.", "fix: add retry"),
+    ],
+)
+def test_suggest_commit_message_strips_decoration_from_response(raw: str, expected: str) -> None:
+    """제목만 달라고 해도 모델은 종종 감싸거나 설명을 덧붙인다."""
+    client = FakeChatClient(response={"message": {"content": raw}})
+
+    assert suggest_commit_message("modified: a.py (+1/-0)", "fix", client=client) == expected
+
+
+def test_suggest_commit_message_keeps_backticks_inside_the_subject() -> None:
+    """감싼 장식만 벗겨야 한다. 문장 안의 백틱은 작성자가 의도한 것이다."""
+    client = FakeChatClient(response={"message": {"content": "fix: honour `CACHE_TTL` on lookup"}})
+
+    result = suggest_commit_message("modified: a.py (+1/-0)", "fix", client=client)
+
+    assert result == "fix: honour `CACHE_TTL` on lookup"
