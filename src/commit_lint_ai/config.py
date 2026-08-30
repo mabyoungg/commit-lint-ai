@@ -7,7 +7,7 @@ import yaml
 
 from .debug import debug
 from .heuristic_filter import MIN_DESCRIPTION_LENGTH
-from .llm_client import DEFAULT_MODEL, DEFAULT_TIMEOUT
+from .llm_client import DEFAULT_LANGUAGE, DEFAULT_MODEL, DEFAULT_TIMEOUT
 
 CONFIG_FILENAME = ".commitlintai.yml"
 
@@ -18,6 +18,7 @@ class Config:
     model: str = DEFAULT_MODEL
     min_description_length: int = MIN_DESCRIPTION_LENGTH
     timeout: float = DEFAULT_TIMEOUT
+    language: str = DEFAULT_LANGUAGE
 
 
 def load_config(cwd: str | None = None) -> Config:
@@ -49,6 +50,7 @@ def load_config(cwd: str | None = None) -> Config:
                 raw.get("min_description_length", defaults.min_description_length)
             ),
             timeout=float(raw.get("timeout", defaults.timeout)),
+            language=str(raw.get("language", defaults.language)),
         )
     except (TypeError, ValueError) as exc:
         debug(f"{path}의 값 형식이 잘못되어 기본 설정을 사용함: {exc}")

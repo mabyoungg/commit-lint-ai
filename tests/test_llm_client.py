@@ -4,7 +4,12 @@ from typing import Any
 
 import pytest
 
-from commit_lint_ai.llm_client import build_prompt, suggest_commit_message, warm_up_model
+from commit_lint_ai.llm_client import (
+    build_prompt,
+    build_system_prompt,
+    suggest_commit_message,
+    warm_up_model,
+)
 
 
 class FakeChatClient:
@@ -101,6 +106,47 @@ def test_warm_up_model_returns_false_on_client_exception() -> None:
     result = warm_up_model(client=client)
 
     assert result is False
+
+
+# --- 언어 설정 --------------------------------------------------------------
+
+
+def test_build_system_prompt_defaults_to_english_without_extra_instruction() -> None:
+    assert build_system_prompt() == build_system_prompt("en")
+
+
+def test_build_system_prompt_adds_korean_instruction() -> None:
+    prompt = build_system_prompt("ko")
+
+    assert "Korean" in prompt
+    assert "Conventional Commits type and scope in English" in prompt
+
+
+def test_build_system_prompt_forbids_other_scripts_in_korean() -> None:
+    """llama3.2 3B가 한자·키릴 문자를 섞어 내놓는 것을 실측으로 확인해 막았다."""
+    prompt = build_system_prompt("ko")
+
+    assert "Chinese characters" in prompt
+    assert "Cyrillic" in prompt
+
+
+def test_build_system_prompt_ignores_case_and_padding() -> None:
+    assert build_system_prompt("  KO  ") == build_system_prompt("ko")
+
+
+def test_build_system_prompt_falls_back_for_unknown_language() -> None:
+    """설정 오타 때문에 제안이 통째로 사라져서는 안 된다 (F6)."""
+    assert build_system_prompt("klingon") == build_system_prompt("en")
+
+
+def test_suggest_commit_message_passes_language_to_system_prompt() -> None:
+    client = FakeChatClient(response={"message": {"content": "fix: 잠긴 계정의 로그인 거부"}})
+
+    suggest_commit_message("modified: a.py (+1/-0)", "fix", client=client, language="ko")
+
+    system_message = client.calls[0]["messages"][0]
+    assert system_message["role"] == "system"
+    assert "Korean" in system_message["content"]
 
 
 # --- 응답 정리 --------------------------------------------------------------

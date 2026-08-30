@@ -437,3 +437,23 @@ def test_uninstall_hook_raises_outside_git_repo(tmp_path: Path) -> None:
 
 def test_hook_path_for_points_at_commit_msg_hook(git_repo: Path) -> None:
     assert hook_path_for(cwd=str(git_repo)) == git_repo / ".git" / "hooks" / "commit-msg"
+
+
+def test_decide_final_message_passes_configured_language_to_suggestion() -> None:
+    received: dict = {}
+
+    def fake_suggestion(diff_summary, original_message, **kwargs):
+        received.update(kwargs)
+        return "fix: 잠긴 계정의 로그인 거부"
+
+    decide_final_message(
+        "fix",
+        config=Config(language="ko"),
+        get_diff_summary=lambda **_kwargs: "modified: a.py (+1/-0)",
+        get_suggestion=fake_suggestion,
+        prompt=make_prompt(""),
+        echo=lambda _msg: None,
+        is_interactive=lambda: True,
+    )
+
+    assert received["language"] == "ko"

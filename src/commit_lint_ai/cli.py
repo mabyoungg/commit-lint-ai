@@ -174,6 +174,7 @@ def _report_config() -> Config:
     click.echo(f"{_DETAIL_INDENT}model                  {config.model}")
     click.echo(f"{_DETAIL_INDENT}min_description_length {config.min_description_length}")
     click.echo(f"{_DETAIL_INDENT}timeout                {config.timeout}s")
+    click.echo(f"{_DETAIL_INDENT}language               {config.language}")
     return config
 
 

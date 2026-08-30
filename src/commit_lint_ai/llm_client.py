@@ -5,6 +5,7 @@ from typing import Any, Protocol
 from .debug import debug
 
 DEFAULT_MODEL = "llama3.2"
+DEFAULT_LANGUAGE = "en"
 
 # 모델이 메모리에 올라와 있으면 응답은 1초 안쪽이지만, 언로드된 뒤 첫 호출은 모델을
 # 로드하는 시간이 더해진다(llama3.2 3B 기준 측정값 약 3.7초). 이 값이 너무 짧으면 한동안
@@ -17,7 +18,7 @@ WARM_UP_TIMEOUT = 60.0
 # 모델 목록 조회는 추론이 없으므로 짧아도 충분하다 (doctor 진단용).
 LIST_TIMEOUT = 5.0
 
-_SYSTEM_PROMPT = """You are a git commit message assistant. Given a summary of staged
+_BASE_PROMPT = """You are a git commit message assistant. Given a summary of staged
 changes and the author's original commit message, suggest a single, clearer commit
 message in the Conventional Commits format (e.g. 'feat: ...', 'fix: ...').
 
@@ -30,6 +31,34 @@ The author's original message carries intent that the diff cannot show, so keep 
 when it is meaningful and make it more specific rather than replacing it.
 
 Respond with only the commit message subject line, no explanation."""
+
+
+# 언어별 추가 지시. 접두사(feat, fix 등)는 어떤 언어에서도 영어 그대로 둬야 한다.
+# 휴리스틱 필터가 그 접두사를 인식해 설명 길이를 재고, Conventional Commits 자체가
+# 영어 타입을 규정하기 때문이다.
+_LANGUAGE_PROMPTS = {
+    "en": "",
+    "ko": (
+        "Write the description in Korean, using only Hangul, spaces, and ASCII "
+        "identifiers taken from the code. Never use Chinese characters, Japanese kana, "
+        "or Cyrillic letters. Keep the Conventional Commits type and scope in English. "
+        "Use a concise noun-ending style, not a polite sentence ending. "
+        "Example: 'fix: 잠긴 계정의 로그인 거부'"
+    ),
+}
+
+
+def build_system_prompt(language: str = DEFAULT_LANGUAGE) -> str:
+    """언어 설정에 맞는 시스템 프롬프트를 만든다.
+
+    모르는 언어 값이면 기본값(영어)으로 물러난다. 설정 오타 때문에 제안이 통째로
+    사라져서는 안 되기 때문이다 (F6과 같은 fail-open 원칙).
+    """
+    instruction = _LANGUAGE_PROMPTS.get(language.strip().lower())
+    if instruction is None:
+        debug(f"모르는 language 값이라 영어로 제안한다: {language!r}")
+        instruction = _LANGUAGE_PROMPTS[DEFAULT_LANGUAGE]
+    return f"{_BASE_PROMPT}\n\n{instruction}".strip()
 
 
 class ChatClient(Protocol):
@@ -76,6 +105,7 @@ def suggest_commit_message(
     client: ChatClient | None = None,
     model: str = DEFAULT_MODEL,
     timeout: float = DEFAULT_TIMEOUT,
+    language: str = DEFAULT_LANGUAGE,
 ) -> str | None:
     """LLM에 커밋 메시지 개선을 요청한다.
 
@@ -89,7 +119,7 @@ def suggest_commit_message(
         response = client.chat(
             model=model,
             messages=[
-                {"role": "system", "content": _SYSTEM_PROMPT},
+                {"role": "system", "content": build_system_prompt(language)},
                 {"role": "user", "content": build_prompt(diff_summary, original_message)},
             ],
         )

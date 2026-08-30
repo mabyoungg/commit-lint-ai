@@ -224,7 +224,11 @@ def decide_final_message(
         return original_message
 
     suggestion = get_suggestion(
-        diff_summary, original_message, model=config.model, timeout=config.timeout
+        diff_summary,
+        original_message,
+        model=config.model,
+        timeout=config.timeout,
+        language=config.language,
     )
     if not suggestion:
         debug("제안을 받지 못해 원본 메시지로 진행함")

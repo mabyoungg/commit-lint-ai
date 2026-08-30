@@ -4,7 +4,7 @@ from pathlib import Path
 
 from commit_lint_ai.config import Config, load_config
 from commit_lint_ai.heuristic_filter import MIN_DESCRIPTION_LENGTH
-from commit_lint_ai.llm_client import DEFAULT_MODEL, DEFAULT_TIMEOUT
+from commit_lint_ai.llm_client import DEFAULT_LANGUAGE, DEFAULT_MODEL, DEFAULT_TIMEOUT
 
 
 def test_load_config_returns_defaults_when_file_missing(tmp_path: Path) -> None:
@@ -15,6 +15,7 @@ def test_load_config_returns_defaults_when_file_missing(tmp_path: Path) -> None:
         model=DEFAULT_MODEL,
         min_description_length=MIN_DESCRIPTION_LENGTH,
         timeout=DEFAULT_TIMEOUT,
+        language=DEFAULT_LANGUAGE,
     )
 
 
@@ -71,3 +72,13 @@ def test_load_config_falls_back_to_defaults_on_wrong_value_type(tmp_path: Path) 
     )
 
     assert load_config(cwd=str(tmp_path)) == Config()
+
+
+def test_load_config_reads_language(tmp_path: Path) -> None:
+    (tmp_path / ".commitlintai.yml").write_text("language: ko\n", encoding="utf-8")
+
+    assert load_config(cwd=str(tmp_path)).language == "ko"
+
+
+def test_load_config_defaults_language_to_english(tmp_path: Path) -> None:
+    assert load_config(cwd=str(tmp_path)).language == DEFAULT_LANGUAGE
