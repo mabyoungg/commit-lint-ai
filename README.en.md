@@ -113,7 +113,10 @@ enabled: true                 # false disables the hook entirely
 model: llama3.2               # any model from `ollama list`
 min_description_length: 10    # shorter descriptions get flagged
 timeout: 10                   # seconds to wait for the LLM
+language: en                  # language of the suggested message (en, ko)
 ```
+
+Set `language: ko` to get Korean descriptions; the Conventional Commits type stays English either way. Quality depends heavily on the model — the default llama3.2 (3B) is weak in Korean, so pair it with a stronger multilingual model such as `qwen2.5`.
 
 Full reference: [docs/configuration.md](docs/configuration.md).
 
