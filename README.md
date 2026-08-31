@@ -174,11 +174,16 @@ model: llama3.2               # 사용할 Ollama 모델
 min_description_length: 10    # 설명 부분이 이 길이 미만이면 부실한 메시지로 판단
 timeout: 10                   # LLM 응답을 기다리는 최대 시간(초)
 language: en                  # 제안 메시지의 언어 (en, ko)
+scopes: [auth, api, db]       # 팀이 쓰는 scope 목록 (모델이 지어내지 않게 함)
 ```
 
 `language: ko`로 두면 설명 부분을 한국어로 제안합니다. `feat:`, `fix:` 같은 타입 접두사는 Conventional Commits 규격이므로 언어와 무관하게 영어로 유지됩니다.
 
 > 한국어 제안의 품질은 **모델에 크게 좌우됩니다.** 기본 모델인 llama3.2(3B)는 한국어가 약해 어색하거나 부정확한 문장을 내놓을 수 있습니다. 한국어로 쓴다면 다국어에 강한 모델(예: `qwen2.5`, `gemma2`)을 함께 지정하는 것을 권합니다.
+
+`scopes`를 지정하면 모델이 그 목록 안에서 scope를 고르고, 맞는 것이 없으면 아예 지어내지 않고 생략합니다(`fix(auth): ...`).
+
+> 커밋 메시지 형식을 **반드시** 강제해야 한다면 이 도구가 아니라 commitlint 같은 검증 도구를 쓰세요. commit-lint-ai는 제안만 하고 차단하지 않습니다.
 
 각 키의 상세한 동작과 잘못된 값의 처리 방식은 [docs/configuration.md](docs/configuration.md)에 정리되어 있습니다.
 

@@ -114,9 +114,12 @@ model: llama3.2               # any model from `ollama list`
 min_description_length: 10    # shorter descriptions get flagged
 timeout: 10                   # seconds to wait for the LLM
 language: en                  # language of the suggested message (en, ko)
+scopes: [auth, api, db]       # scopes your team uses, so the model picks one
 ```
 
 Set `language: ko` to get Korean descriptions; the Conventional Commits type stays English either way. Quality depends heavily on the model — the default llama3.2 (3B) is weak in Korean, so pair it with a stronger multilingual model such as `qwen2.5`.
+
+With `scopes` set, the model picks from your list and omits the scope rather than inventing one when none fits. If a format rule must always hold, enforce it with a validator like commitlint — this tool only suggests.
 
 Full reference: [docs/configuration.md](docs/configuration.md).
 

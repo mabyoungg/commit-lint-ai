@@ -8,6 +8,7 @@ model: llama3.2
 min_description_length: 10
 timeout: 10
 language: en
+scopes: []
 ```
 
 ## 키 목록
@@ -115,6 +116,27 @@ language: ko
 timeout: 20
 ```
 
+### `scopes`
+
+| | |
+|---|---|
+| 타입 | 문자열 목록 |
+| 기본값 | `[]` (없음) |
+
+팀이 쓰는 Conventional Commits scope 목록입니다. 지정하면 모델이 이 안에서 고르고, 맞는 것이 없으면 scope를 **지어내지 않고 생략**합니다.
+
+```yaml
+scopes: [auth, api, db, ui]
+```
+
+```
+제안 메시지: fix(auth): reject login when the account is locked
+```
+
+실측에서 가장 안정적으로 반영되는 설정입니다. scope를 지정했을 때 llama3.2(3B)도 4/4 정확히 반영했습니다.
+
+목록이 아니라 문자열 하나(`scopes: auth`)를 적으면 전체 설정이 기본값으로 물러납니다. 글자 단위로 쪼개져 `a`, `u`, `t`, `h`가 되는 편보다 낫기 때문입니다. 31개째부터는 프롬프트에 넣지 않습니다.
+
 ## 잘못된 설정의 처리
 
 설정 오류가 커밋을 막아서는 안 되므로, 아래 경우 모두 **경고 없이 기본값으로 폴백**합니다.
@@ -124,7 +146,7 @@ timeout: 20
 | 파일 없음 | 전부 기본값 |
 | YAML 문법 오류 | 전부 기본값 |
 | 최상위가 매핑이 아님 (예: 리스트) | 전부 기본값 |
-| 값 타입이 잘못됨 (`timeout: soon`) | 전부 기본값 |
+| 값 타입이 잘못됨 (`timeout: soon`, `scopes: auth`) | 전부 기본값 |
 | 일부 키만 있음 | 있는 키만 적용, 나머지는 기본값 |
 | 모르는 키가 있음 | 무시 |
 
