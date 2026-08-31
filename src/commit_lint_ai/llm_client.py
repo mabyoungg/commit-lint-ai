@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any, Protocol
 
 from .debug import debug
@@ -17,6 +18,10 @@ WARM_UP_TIMEOUT = 60.0
 
 # 모델 목록 조회는 추론이 없으므로 짧아도 충분하다 (doctor 진단용).
 LIST_TIMEOUT = 5.0
+
+# scope를 잔뜩 적어두면 매 커밋마다 프롬프트가 그만큼 커지고, 정작 중요한 diff
+# 발췌가 모델의 주의에서 밀려난다.
+MAX_SCOPES = 30
 
 _BASE_PROMPT = """You are a git commit message assistant. Given a summary of staged
 changes and the author's original commit message, suggest a single, clearer commit
@@ -48,17 +53,41 @@ _LANGUAGE_PROMPTS = {
 }
 
 
-def build_system_prompt(language: str = DEFAULT_LANGUAGE) -> str:
-    """언어 설정에 맞는 시스템 프롬프트를 만든다.
-
-    모르는 언어 값이면 기본값(영어)으로 물러난다. 설정 오타 때문에 제안이 통째로
-    사라져서는 안 되기 때문이다 (F6과 같은 fail-open 원칙).
-    """
+def _language_instruction(language: str) -> str:
     instruction = _LANGUAGE_PROMPTS.get(language.strip().lower())
     if instruction is None:
         debug(f"모르는 language 값이라 영어로 제안한다: {language!r}")
-        instruction = _LANGUAGE_PROMPTS[DEFAULT_LANGUAGE]
-    return f"{_BASE_PROMPT}\n\n{instruction}".strip()
+        return _LANGUAGE_PROMPTS[DEFAULT_LANGUAGE]
+    return instruction
+
+
+def _scope_instruction(scopes: Sequence[str]) -> str:
+    """팀이 쓰는 scope 목록을 알려준다. 모델이 scope를 지어내는 것을 막는 것이 목적이다."""
+    usable = [s.strip() for s in scopes if s.strip()][:MAX_SCOPES]
+    if not usable:
+        return ""
+    if len(scopes) > MAX_SCOPES:
+        debug(f"scope가 {len(scopes)}개라 앞 {MAX_SCOPES}개만 프롬프트에 넣는다")
+    listed = ", ".join(usable)
+    return (
+        f"This project uses these commit scopes: {listed}. "
+        "Use the one that fits the change, like 'fix(auth): ...'. "
+        "If none of them fits, leave the scope out entirely rather than inventing one."
+    )
+
+
+def build_system_prompt(language: str = DEFAULT_LANGUAGE, *, scopes: Sequence[str] = ()) -> str:
+    """언어 설정과 팀의 scope 목록을 반영한 시스템 프롬프트를 만든다.
+
+    모르는 언어 값이나 빈 설정은 조용히 무시하고 기본 프롬프트로 물러난다. 설정
+    오타 때문에 제안이 통째로 사라져서는 안 되기 때문이다 (F6과 같은 fail-open 원칙).
+    """
+    parts = [
+        _BASE_PROMPT,
+        _language_instruction(language),
+        _scope_instruction(scopes),
+    ]
+    return "\n\n".join(part for part in parts if part).strip()
 
 
 class ChatClient(Protocol):
@@ -106,6 +135,7 @@ def suggest_commit_message(
     model: str = DEFAULT_MODEL,
     timeout: float = DEFAULT_TIMEOUT,
     language: str = DEFAULT_LANGUAGE,
+    scopes: Sequence[str] = (),
 ) -> str | None:
     """LLM에 커밋 메시지 개선을 요청한다.
 
@@ -119,7 +149,10 @@ def suggest_commit_message(
         response = client.chat(
             model=model,
             messages=[
-                {"role": "system", "content": build_system_prompt(language)},
+                {
+                    "role": "system",
+                    "content": build_system_prompt(language, scopes=scopes),
+                },
                 {"role": "user", "content": build_prompt(diff_summary, original_message)},
             ],
         )

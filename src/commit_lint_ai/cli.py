@@ -175,6 +175,8 @@ def _report_config() -> Config:
     click.echo(f"{_DETAIL_INDENT}min_description_length {config.min_description_length}")
     click.echo(f"{_DETAIL_INDENT}timeout                {config.timeout}s")
     click.echo(f"{_DETAIL_INDENT}language               {config.language}")
+    scopes = ", ".join(config.scopes) if config.scopes else "(없음)"
+    click.echo(f"{_DETAIL_INDENT}scopes                 {scopes}")
     return config
 
 

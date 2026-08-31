@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 
 from commit_lint_ai.llm_client import (
+    MAX_SCOPES,
     build_prompt,
     build_system_prompt,
     suggest_commit_message,
@@ -177,3 +178,42 @@ def test_suggest_commit_message_keeps_backticks_inside_the_subject() -> None:
     result = suggest_commit_message("modified: a.py (+1/-0)", "fix", client=client)
 
     assert result == "fix: honour `CACHE_TTL` on lookup"
+
+
+# --- 팀 컨벤션 주입 ----------------------------------------------------------
+
+
+def test_build_system_prompt_lists_configured_scopes() -> None:
+    prompt = build_system_prompt(scopes=["auth", "api", "db"])
+
+    assert "auth, api, db" in prompt
+    assert "inventing one" in prompt  # 없는 scope를 지어내지 말라는 지시
+
+
+def test_build_system_prompt_ignores_blank_scopes() -> None:
+    assert build_system_prompt(scopes=["", "   "]) == build_system_prompt()
+
+
+def test_build_system_prompt_caps_the_scope_list() -> None:
+    """설정에 scope를 잔뜩 넣어도 프롬프트가 diff 발췌를 밀어내서는 안 된다."""
+    scopes = [f"scope{index}" for index in range(MAX_SCOPES + 5)]
+
+    prompt = build_system_prompt(scopes=scopes)
+
+    assert f"scope{MAX_SCOPES - 1}" in prompt
+    assert f"scope{MAX_SCOPES}" not in prompt
+
+
+def test_build_system_prompt_combines_language_and_scopes() -> None:
+    prompt = build_system_prompt("ko", scopes=["auth"])
+
+    assert "Korean" in prompt
+    assert "auth" in prompt
+
+
+def test_suggest_commit_message_passes_scopes_to_system_prompt() -> None:
+    client = FakeChatClient(response={"message": {"content": "fix(auth): reject locked users"}})
+
+    suggest_commit_message("modified: a.py (+1/-0)", "fix", client=client, scopes=["auth"])
+
+    assert "auth" in client.calls[0]["messages"][0]["content"]

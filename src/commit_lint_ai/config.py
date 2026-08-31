@@ -19,6 +19,22 @@ class Config:
     min_description_length: int = MIN_DESCRIPTION_LENGTH
     timeout: float = DEFAULT_TIMEOUT
     language: str = DEFAULT_LANGUAGE
+    # 팀 컨벤션. 튜플로 두는 것은 Config가 frozen이기 때문이다 (리스트는 해시되지 않는다).
+    scopes: tuple[str, ...] = ()
+
+
+def _parse_scopes(value: object) -> tuple[str, ...]:
+    """scopes 값을 문자열 튜플로 읽는다.
+
+    문자열 하나를 그대로 넘기면 list()가 글자 단위로 쪼개 'a', 'u', 't', 'h'가 되어
+    조용히 엉뚱한 결과가 나온다. 그래서 리스트인지 명시적으로 확인하고, 아니면
+    ValueError로 알려 전체 설정이 기본값으로 물러나게 한다.
+    """
+    if isinstance(value, tuple):
+        value = list(value)
+    if not isinstance(value, list):
+        raise ValueError(f"scopes는 목록이어야 합니다: {value!r}")
+    return tuple(str(item) for item in value)
 
 
 def load_config(cwd: str | None = None) -> Config:
@@ -51,6 +67,7 @@ def load_config(cwd: str | None = None) -> Config:
             ),
             timeout=float(raw.get("timeout", defaults.timeout)),
             language=str(raw.get("language", defaults.language)),
+            scopes=_parse_scopes(raw.get("scopes", defaults.scopes)),
         )
     except (TypeError, ValueError) as exc:
         debug(f"{path}의 값 형식이 잘못되어 기본 설정을 사용함: {exc}")

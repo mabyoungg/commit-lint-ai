@@ -230,3 +230,17 @@ def test_doctor_fails_outside_git_repo(tmp_path: Path, monkeypatch: pytest.Monke
 
     assert result.exit_code == 1
     assert "git 저장소가 아닙니다" in result.output
+
+
+def test_doctor_reports_configured_scopes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".commitlintai.yml").write_text("scopes: [auth, api]" + chr(10), encoding="utf-8")
+    _stub_models(monkeypatch, ["llama3.2:latest"])
+    runner = CliRunner()
+    runner.invoke(main, ["init", "--no-warm-up"])
+
+    result = runner.invoke(main, ["doctor"])
+
+    assert result.exit_code == 0
+    assert "auth, api" in result.output

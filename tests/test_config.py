@@ -82,3 +82,26 @@ def test_load_config_reads_language(tmp_path: Path) -> None:
 
 def test_load_config_defaults_language_to_english(tmp_path: Path) -> None:
     assert load_config(cwd=str(tmp_path)).language == DEFAULT_LANGUAGE
+
+
+def test_load_config_reads_scopes(tmp_path: Path) -> None:
+    (tmp_path / ".commitlintai.yml").write_text("scopes: [auth, api, db]\n", encoding="utf-8")
+
+    assert load_config(cwd=str(tmp_path)).scopes == ("auth", "api", "db")
+
+
+def test_load_config_defaults_scopes_to_empty(tmp_path: Path) -> None:
+    assert load_config(cwd=str(tmp_path)).scopes == ()
+
+
+def test_load_config_rejects_scopes_written_as_a_bare_string(tmp_path: Path) -> None:
+    """`scopes: auth`를 list()에 넘기면 'a','u','t','h'로 쪼개져 조용히 엉뚱해진다."""
+    (tmp_path / ".commitlintai.yml").write_text("scopes: auth\n", encoding="utf-8")
+
+    assert load_config(cwd=str(tmp_path)) == Config()
+
+
+def test_load_config_coerces_non_string_scopes(tmp_path: Path) -> None:
+    (tmp_path / ".commitlintai.yml").write_text("scopes: [1, 2]\n", encoding="utf-8")
+
+    assert load_config(cwd=str(tmp_path)).scopes == ("1", "2")

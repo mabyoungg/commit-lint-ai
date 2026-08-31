@@ -229,6 +229,7 @@ def decide_final_message(
         model=config.model,
         timeout=config.timeout,
         language=config.language,
+        scopes=config.scopes,
     )
     if not suggestion:
         debug("제안을 받지 못해 원본 메시지로 진행함")

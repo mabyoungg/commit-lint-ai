@@ -457,3 +457,23 @@ def test_decide_final_message_passes_configured_language_to_suggestion() -> None
     )
 
     assert received["language"] == "ko"
+
+
+def test_decide_final_message_passes_configured_scopes_to_suggestion() -> None:
+    received: dict = {}
+
+    def fake_suggestion(diff_summary, original_message, **kwargs):
+        received.update(kwargs)
+        return "fix(auth): reject locked users"
+
+    decide_final_message(
+        "fix",
+        config=Config(scopes=("auth", "api")),
+        get_diff_summary=lambda **_kwargs: "modified: a.py (+1/-0)",
+        get_suggestion=fake_suggestion,
+        prompt=make_prompt(""),
+        echo=lambda _msg: None,
+        is_interactive=lambda: True,
+    )
+
+    assert received["scopes"] == ("auth", "api")
