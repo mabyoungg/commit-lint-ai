@@ -104,6 +104,25 @@ debug("staged 변경을 읽을 수 없어 제안을 건너뜀: ...")
 
 `COMMIT_LINT_AI_DEBUG=1`일 때만 stderr로 나가며, 출력이 실패해도 예외를 던지지 않습니다.
 
+### 새 언어 추가하기
+
+`llm_client.py`의 `_LANGUAGE_PROMPTS`에 항목을 하나 더하면 끝입니다.
+
+```python
+_LANGUAGE_PROMPTS = {
+    "en": "",
+    "ko": (...),
+    "ja": "Write the description in Japanese. Keep the Conventional Commits type ...",
+}
+```
+
+지시문에 반드시 넣어야 할 것이 두 가지 있습니다.
+
+1. **타입과 scope는 영어로 유지하라** — Conventional Commits 규격이 영어 타입을 규정하고, 휴리스틱 필터가 그 접두사를 인식해 설명 길이를 잽니다. 접두사가 번역되면 판정이 어긋납니다.
+2. **다른 문자 체계를 섞지 말라** — 작은 모델은 비영어 출력에서 문자를 섞습니다. 한국어 실측에서 llama3.2(3B)가 한자와 키릴 문자를 섞어 내놓아, 지시문에 명시적으로 금지해 해결했습니다.
+
+테스트는 `tests/test_llm_client.py`의 언어 절을 따라 쓰면 됩니다. 지시문이 프롬프트에 들어가는지, 모르는 값이 영어로 폴백하는지 두 가지를 확인합니다. **실제 모델로도 몇 번 돌려보세요** — 단위 테스트는 지시문의 존재만 확인할 뿐 출력 품질은 검증하지 못합니다.
+
 ### 설정 키 추가하기
 
 1. `config.py`의 `Config` 데이터클래스에 필드와 기본값 추가
