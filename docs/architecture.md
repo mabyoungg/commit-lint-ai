@@ -60,17 +60,18 @@ sequenceDiagram
 
 ```
 src/commit_lint_ai/
-├── cli.py              # click 진입점 (init, check). stdout UTF-8 강제
+├── cli.py              # click 진입점 (init, check, uninstall, doctor). stdout UTF-8 강제
 ├── hook.py             # 훅 설치 + 최종 메시지 결정 로직 + 워치독
 ├── heuristic_filter.py # LLM 호출 여부를 정하는 경량 규칙 엔진
 ├── diff_analyzer.py    # staged diff 파싱, 파일별 요약과 변경 줄 발췌
 ├── llm_client.py       # Ollama 호출, 프롬프트, 모델 예열
 ├── config.py           # .commitlintai.yml 파싱 및 기본값
 ├── git.py              # git 서브프로세스 실행 공통 처리
-└── prompt_io.py        # 터미널별 사용자 입력 읽기
+├── prompt_io.py        # 터미널별 사용자 입력 읽기
+└── debug.py            # 폴백 이유를 알려주는 선택적 진단 출력
 ```
 
-의존 방향은 한 방향입니다. `cli → hook → {heuristic_filter, diff_analyzer, llm_client, config, prompt_io} → git`. 순환 의존이 없어 각 모듈을 독립적으로 테스트할 수 있고, `hook.decide_final_message()`는 diff 조회·LLM 호출·프롬프트·설정을 **전부 주입 가능한 인자**로 받기 때문에 실제 git이나 Ollama 없이도 전 분기를 검증할 수 있습니다.
+의존 방향은 한 방향입니다. `cli → hook → {heuristic_filter, diff_analyzer, llm_client, config, prompt_io} → git`. `debug`는 어느 모듈에서나 부르지만 아무것도 import하지 않는 말단이라 이 흐름을 흐트러뜨리지 않습니다. 순환 의존이 없어 각 모듈을 독립적으로 테스트할 수 있고, `hook.decide_final_message()`는 diff 조회·LLM 호출·프롬프트·설정을 **전부 주입 가능한 인자**로 받기 때문에 실제 git이나 Ollama 없이도 전 분기를 검증할 수 있습니다.
 
 ### 모듈별 역할
 
@@ -101,10 +102,6 @@ Conventional Commits 접두사(`feat:`, `fix(auth)!:` 등)는 정규식으로 �
 | 파일당 최소 | 200자 | 균등 분배만 하면 파일 50개에서 파일당 80자가 되어 아무 정보도 안 남는다 |
 
 예산은 파일 수로 나눠 배분하되 앞선 파일이 덜 쓴 몫을 뒤 파일이 이어받고, 잘려나간 줄 수와 파일 수는 `… (10개 파일 더)`처럼 **명시합니다.** 잘렸다는 사실을 감추면 사용자가 제안이 부실한 이유를 알 수 없기 때문입니다. 실제 압축 효과는 [benchmarks.md](benchmarks.md)에 있습니다.
-
-**`prompt_io.py`** — 훅은 git이 띄운 프로세스 안에서 실행되므로 표준 입력 환경이 터미널마다 다릅니다. Windows 콘솔(cmd/PowerShell)에서는 `CONIN$`를 직접 열어야 읽히고, MinTTY(Git Bash)에서는 `sys.stdin`이 정상 동작합니다. 어느 쪽인지 미리 판별하기 어려워, **두 방식을 각각 서브프로세스로 띄워 먼저 응답하는 쪽을 채택**합니다. 30초 안에 아무 응답이 없으면 `EOFError`를 던져 원본 메시지로 폴백합니다.
-
-**`git.py`** — `subprocess.run`을 `encoding="utf-8", errors="replace"`로 고정합니다. Windows에서 `text=True`만 쓰면 시스템 로케일 코드페이지(cp949 등)로 디코딩을 시도해 한글 경로에서 `UnicodeDecodeError`가 발생합니다. 실패는 전부 `GitCommandError` 하나로 모아 호출 측이 단일 지점에서 폴백할 수 있게 합니다.
 
 **`prompt_io.py`** — 훅은 git이 띄운 프로세스 안에서 실행되므로 표준 입력 환경이 터미널마다 다릅니다. Windows 콘솔(cmd/PowerShell)에서는 `CONIN$`를 직접 열어야 읽히고, MinTTY(Git Bash)에서는 `sys.stdin`이 정상 동작합니다. 어느 쪽인지 미리 판별하기 어려워, **두 방식을 각각 서브프로세스로 띄워 먼저 응답하는 쪽을 채택**합니다. 30초 안에 아무 응답이 없으면 `EOFError`를 던져 원본 메시지로 폴백합니다.
 

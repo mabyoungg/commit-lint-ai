@@ -18,7 +18,7 @@ pip install -e ".[dev]"
 ## 테스트
 
 ```bash
-pytest              # 전체 (103개)
+pytest              # 전체 (142개)
 pytest -q           # 간결한 출력
 pytest tests/test_hook.py -v
 pytest -k rename    # 이름으로 필터

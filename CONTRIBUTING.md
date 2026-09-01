@@ -14,9 +14,9 @@ commit-lint-ai에 관심 가져주셔서 감사합니다. 작은 오타 수정�
 
 ## 무엇부터 하면 좋을까
 
-- **[good first issue](https://github.com/mabyoungg/commit-lint-ai/labels/good%20first%20issue)** 라벨이 붙은 이슈
-- [로드맵](docs/roadmap.md)의 `0.2.0` 항목 — 특히 `uninstall` 명령과 기존 훅 보호는 범위가 좁아 시작하기 좋습니다
+- [로드맵](docs/roadmap.md)의 미완 항목 — **새 언어 추가**(`_LANGUAGE_PROMPTS`에 항목 하나)나 **husky 연동 문서화**가 범위가 좁아 시작하기 좋습니다. 절차는 [개발 가이드](docs/development.md#새-언어-추가하기)에 있습니다
 - 사용하다 겪은 문제 — 버그 리포트도 훌륭한 기여입니다
+- 문서의 어색한 부분 — 오타 수정도 환영합니다
 
 큰 변경을 계획 중이라면 **먼저 이슈로 의논해 주세요.** 방향이 맞지 않아 작업이 헛되는 일을 막을 수 있습니다.
 
@@ -39,7 +39,7 @@ ruff check . && ruff format --check .
 1. 저장소를 fork하고 브랜치를 만듭니다.
 
    ```bash
-   git checkout -b feat/doctor-command
+   git checkout -b feat/japanese-suggestions
    ```
 
    브랜치 이름은 `feat/`, `fix/`, `docs/`, `refactor/`, `test/` 중 하나로 시작해 주세요.
@@ -75,8 +75,8 @@ ruff check . && ruff format --check .
 `feat` `fix` `docs` `refactor` `test` `chore` `perf` `build` `ci`
 
 ```
-feat: add doctor command for diagnosing setup issues
-fix: keep existing commit-msg hook when installing
+feat: add a language setting for suggestion messages
+fix: parse staged changes with -z
 docs: document the timeout setting
 ```
 
