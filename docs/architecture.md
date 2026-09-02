@@ -61,7 +61,8 @@ sequenceDiagram
 ```
 src/commit_lint_ai/
 ├── cli.py              # click 진입점 (init, check, uninstall, doctor). stdout UTF-8 강제
-├── hook.py             # 훅 설치 + 최종 메시지 결정 로직 + 워치독
+├── hook.py             # 커밋 시점의 최종 메시지 결정 로직 + 워치독
+├── installer.py        # commit-msg 훅 설치·제거와 기존 훅 백업
 ├── heuristic_filter.py # LLM 호출 여부를 정하는 경량 규칙 엔진
 ├── diff_analyzer.py    # staged diff 파싱, 파일별 요약과 변경 줄 발췌
 ├── llm_client.py       # Ollama 호출, 프롬프트, 모델 예열
@@ -71,7 +72,7 @@ src/commit_lint_ai/
 └── debug.py            # 폴백 이유를 알려주는 선택적 진단 출력
 ```
 
-의존 방향은 한 방향입니다. `cli → hook → {heuristic_filter, diff_analyzer, llm_client, config, prompt_io} → git`. `debug`는 어느 모듈에서나 부르지만 아무것도 import하지 않는 말단이라 이 흐름을 흐트러뜨리지 않습니다. 순환 의존이 없어 각 모듈을 독립적으로 테스트할 수 있고, `hook.decide_final_message()`는 diff 조회·LLM 호출·프롬프트·설정을 **전부 주입 가능한 인자**로 받기 때문에 실제 git이나 Ollama 없이도 전 분기를 검증할 수 있습니다.
+의존 방향은 한 방향입니다. `cli → hook → {heuristic_filter, diff_analyzer, llm_client, config, prompt_io} → git`. `installer`는 `cli`에서만 부르며 `git` 외에는 아무것도 import하지 않습니다 — **설치는 사람이 명령을 칠 때 한 번, 판단은 매 커밋마다** 실행되는 별개의 경로라 파일을 나눴습니다. `debug`는 어느 모듈에서나 부르지만 아무것도 import하지 않는 말단이라 이 흐름을 흐트러뜨리지 않습니다. 순환 의존이 없어 각 모듈을 독립적으로 테스트할 수 있고, `hook.decide_final_message()`는 diff 조회·LLM 호출·프롬프트·설정을 **전부 주입 가능한 인자**로 받기 때문에 실제 git이나 Ollama 없이도 전 분기를 검증할 수 있습니다.
 
 ### 모듈별 역할
 

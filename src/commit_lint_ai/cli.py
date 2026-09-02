@@ -7,14 +7,15 @@ import click
 
 from .config import CONFIG_FILENAME, Config, load_config
 from .git import GitCommandError, resolve_git_dir
-from .hook import (
+from .hook import run_check
+from .installer import (
     HookInstallError,
     HookUninstallError,
+    baked_cli_path,
     hook_path_for,
     install_hook,
     is_our_hook,
     read_hook,
-    run_check,
     uninstall_hook,
 )
 from .llm_client import list_models, warm_up_model
@@ -147,7 +148,7 @@ def _check_hook() -> bool:
         return False
     _line(_OK, "훅", str(path))
 
-    baked = _baked_cli_path(content)
+    baked = baked_cli_path(content)
     if baked is None:
         _line(_INFO, "실행 파일", "훅에 절대 경로가 없어 PATH에 의존합니다.")
     elif Path(baked).exists():
@@ -160,14 +161,6 @@ def _check_hook() -> bool:
         )
         return False
     return True
-
-
-def _baked_cli_path(hook_content: str) -> str | None:
-    for line in hook_content.splitlines():
-        if line.startswith("CMD="):
-            value = line[4:].strip().strip('"')
-            return value or None
-    return None
 
 
 def _report_config() -> Config:
