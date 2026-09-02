@@ -26,6 +26,19 @@ def _indent(text: str, prefix: str = "    ") -> str:
     return "\n".join(prefix + line for line in text.splitlines())
 
 
+def _ask(prompt: Callable[[str], str], echo: Callable[[str], None], question: str) -> str | None:
+    """사용자에게 한 줄 묻는다. 입력을 받을 수 없으면 알리고 None을 반환한다.
+
+    EOF와 Ctrl-C는 오류가 아니라 '사용자가 답할 수 없거나 답하지 않기로 했다'는 뜻이고,
+    그 경우 원본 메시지로 진행하는 것이 이 도구의 기본 동작이다 (F6).
+    """
+    try:
+        return prompt(question).strip()
+    except (EOFError, KeyboardInterrupt):
+        echo("\ncommit-lint-ai: 입력을 받을 수 없어 원본 메시지로 진행합니다.")
+        return None
+
+
 def decide_final_message(
     original_message: str,
     *,
@@ -86,21 +99,16 @@ def decide_final_message(
     echo(f"  제안 메시지: {suggestion}")
     echo("  [Enter] 제안 채택   [e] 직접 수정   [s] 원본 그대로 진행")
 
-    try:
-        choice = prompt("> ").strip().lower()
-    except (EOFError, KeyboardInterrupt):
-        echo("\ncommit-lint-ai: 입력을 받을 수 없어 원본 메시지로 진행합니다.")
+    choice = _ask(prompt, echo, "> ")
+    if choice is None:
         return original_message
+    choice = choice.lower()
 
     if choice == "s":
         return original_message
     if choice == "e":
-        try:
-            edited = prompt("메시지 입력: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            echo("\ncommit-lint-ai: 입력을 받을 수 없어 원본 메시지로 진행합니다.")
-            return original_message
-        return edited or original_message
+        # 빈 입력도 None(입력 불가)도 원본 유지로 귀결된다.
+        return _ask(prompt, echo, "메시지 입력: ") or original_message
 
     return suggestion
 
