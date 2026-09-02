@@ -17,6 +17,8 @@ from commit_lint_ai.hook import (
     decide_final_message,
     hook_path_for,
     install_hook,
+    is_our_hook,
+    read_hook,
     run_check,
     uninstall_hook,
 )
@@ -477,3 +479,22 @@ def test_decide_final_message_passes_configured_scopes_to_suggestion() -> None:
     )
 
     assert received["scopes"] == ("auth", "api")
+
+
+def test_is_our_hook_recognises_the_installed_script(git_repo: Path) -> None:
+    content = read_hook(install_hook(cwd=str(git_repo)).hook_path)
+
+    assert is_our_hook(content) is True
+
+
+def test_is_our_hook_rejects_another_tools_script() -> None:
+    assert is_our_hook("#!/bin/sh" + chr(10) + 'npx commitlint --edit "$1"') is False
+
+
+def test_read_hook_raises_oserror_when_unreadable(git_repo: Path) -> None:
+    """호출 측이 각자의 오류로 감쌀 수 있도록 OSError를 그대로 올린다."""
+    hook_path = git_repo / ".git" / "hooks" / "commit-msg"
+    hook_path.mkdir(parents=True, exist_ok=True)
+
+    with pytest.raises(OSError):
+        read_hook(hook_path)

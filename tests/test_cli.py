@@ -244,3 +244,20 @@ def test_doctor_reports_configured_scopes(tmp_path: Path, monkeypatch: pytest.Mo
 
     assert result.exit_code == 0
     assert "auth, api" in result.output
+
+
+def test_doctor_reports_unreadable_hook_instead_of_crashing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """진단 명령이 트레이스백을 뱉고 죽으면 진단이 되지 않는다."""
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    monkeypatch.chdir(tmp_path)
+    # 훅 경로를 디렉터리로 만들면 어느 플랫폼에서나 읽기가 실패한다.
+    (tmp_path / ".git" / "hooks" / "commit-msg").mkdir(parents=True, exist_ok=True)
+    _stub_models(monkeypatch, ["llama3.2:latest"])
+
+    result = CliRunner().invoke(main, ["doctor"])
+
+    assert result.exit_code == 1
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+    assert "읽을 수 없습니다" in result.output

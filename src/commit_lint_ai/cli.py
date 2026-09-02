@@ -8,11 +8,12 @@ import click
 from .config import CONFIG_FILENAME, Config, load_config
 from .git import GitCommandError, resolve_git_dir
 from .hook import (
-    HOOK_MARKER,
     HookInstallError,
     HookUninstallError,
     hook_path_for,
     install_hook,
+    is_our_hook,
+    read_hook,
     run_check,
     uninstall_hook,
 )
@@ -134,8 +135,14 @@ def _check_hook() -> bool:
         _line(_FAIL, "훅", f"{path} 없음. `commit-lint-ai init`으로 설치하세요.")
         return False
 
-    content = path.read_text(encoding="utf-8", errors="replace")
-    if HOOK_MARKER not in content:
+    try:
+        content = read_hook(path)
+    except OSError as exc:
+        # 진단 명령이 트레이스백을 뱉고 죽어서는 안 된다. 못 읽었다는 사실 자체가 진단 결과다.
+        _line(_FAIL, "훅", f"{path}를 읽을 수 없습니다: {exc}")
+        return False
+
+    if not is_our_hook(content):
         _line(_FAIL, "훅", f"{path}는 다른 도구의 훅으로 보입니다.")
         return False
     _line(_OK, "훅", str(path))

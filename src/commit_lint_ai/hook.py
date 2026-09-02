@@ -39,6 +39,20 @@ class InstallResult:
     backup_path: Path | None = None
 
 
+def read_hook(hook_path: Path) -> str:
+    """설치된 훅 파일의 내용을 읽는다. 읽을 수 없으면 OSError를 그대로 올린다.
+
+    표식만 찾으면 되므로 정확한 디코딩이 필요하지 않다. 깨진 바이트가 섞여 있어도
+    실패하지 않도록 errors="replace"로 읽는다.
+    """
+    return hook_path.read_text(encoding="utf-8", errors="replace")
+
+
+def is_our_hook(content: str) -> bool:
+    """훅 스크립트 내용이 commit-lint-ai가 설치한 것인지 판단한다."""
+    return HOOK_MARKER in content
+
+
 def _resolve_cli_path() -> str | None:
     """지금 실행 중인 commit-lint-ai 실행 파일의 절대 경로를 찾는다.
 
@@ -96,11 +110,11 @@ def _back_up_foreign_hook(hook_path: Path) -> Path | None:
         return None
 
     try:
-        content = hook_path.read_text(encoding="utf-8", errors="replace")
+        content = read_hook(hook_path)
     except OSError as exc:
         raise HookInstallError(f"기존 훅 파일을 읽을 수 없습니다: {exc}") from exc
 
-    if HOOK_MARKER in content:
+    if is_our_hook(content):
         return None
 
     backup_path = _next_backup_path(hook_path)
@@ -156,10 +170,10 @@ def uninstall_hook(cwd: str | None = None, *, force: bool = False) -> Path | Non
 
     if not force:
         try:
-            content = hook_path.read_text(encoding="utf-8", errors="replace")
+            content = read_hook(hook_path)
         except OSError as exc:
             raise HookUninstallError(f"훅 파일을 읽을 수 없습니다: {exc}") from exc
-        if HOOK_MARKER not in content:
+        if not is_our_hook(content):
             raise HookUninstallError(
                 f"{hook_path}는 commit-lint-ai가 설치한 훅이 아닙니다. "
                 "다른 도구의 훅일 수 있습니다. 그래도 지우려면 --force를 사용하세요."
