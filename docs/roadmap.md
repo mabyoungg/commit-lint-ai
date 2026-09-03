@@ -14,7 +14,7 @@ commit-lint-ai가 어디로 가려는지, 그리고 **어디로는 가지 않는
 - [x] `.commitlintai.yml` 설정 (enabled, model, min_description_length, timeout)
 - [x] 7겹 fail-open 안전장치
 - [x] 모델 예열로 콜드스타트 완화
-- [x] Windows / macOS / Linux 지원, 142개 테스트
+- [x] Windows / macOS / Linux 지원, 146개 테스트
 
 ## 0.2.0 — 사용성
 

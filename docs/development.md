@@ -18,7 +18,7 @@ pip install -e ".[dev]"
 ## 테스트
 
 ```bash
-pytest              # 전체 (142개)
+pytest              # 전체 (146개)
 pytest -q           # 간결한 출력
 pytest tests/test_hook.py -v
 pytest -k rename    # 이름으로 필터
@@ -67,7 +67,7 @@ CI는 세 개의 잡으로 구성됩니다([ci.yml](../.github/workflows/ci.yml)
 
 모듈 구성과 설계 의도는 [architecture.md](architecture.md)에 정리되어 있습니다. 핵심만 요약하면,
 
-- 의존 방향이 한 방향(`cli → hook → 나머지 → git`)이고 순환이 없습니다.
+- 의존 방향이 한 방향(`cli → {hook, installer, diagnostics} → 나머지 → git`)이고 순환이 없습니다.
 - `hook.decide_final_message()`는 diff 조회·LLM 호출·프롬프트·설정·tty 판정을 전부 **주입 가능한 키워드 인자**로 받습니다. 새 분기를 추가할 때도 실제 git이나 Ollama 없이 테스트할 수 있습니다.
 
 ```python

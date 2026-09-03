@@ -107,6 +107,10 @@ Conventional Commits 접두사(`feat:`, `fix(auth)!:` 등)는 정규식으로 �
 
 **`prompt_io.py`** — 훅은 git이 띄운 프로세스 안에서 실행되므로 표준 입력 환경이 터미널마다 다릅니다. Windows 콘솔(cmd/PowerShell)에서는 `CONIN$`를 직접 열어야 읽히고, MinTTY(Git Bash)에서는 `sys.stdin`이 정상 동작합니다. 어느 쪽인지 미리 판별하기 어려워, **두 방식을 각각 서브프로세스로 띄워 먼저 응답하는 쪽을 채택**합니다. 30초 안에 아무 응답이 없으면 `EOFError`를 던져 원본 메시지로 폴백합니다.
 
+**`installer.py`** — 훅을 설치·제거합니다. 다른 도구의 `commit-msg` 훅이 이미 있으면 **설치를 거부하는 대신 `commit-msg.backup`으로 옮깁니다.** 거부하면 `--force`를 요구하게 되어 `init`의 정상 경로가 막히는데, 백업하면 아무것도 잃지 않으면서 흐름도 끊기지 않기 때문입니다. 백업이 이미 있으면 덮어쓰지 않고 번호를 붙여(`commit-msg.backup.1`) **가장 오래된 백업**을 지킵니다. 여러 번 `init`을 실행했을 때 맨 처음 것이 진짜 원본일 가능성이 높기 때문입니다. 우리가 설치한 훅 위에 재설치할 때는 되살릴 내용이 없으므로 백업하지 않습니다.
+
+훅 스크립트를 **만드는** 함수와 거기 박아둔 경로를 **되읽는** 함수(`baked_cli_path`)를 이 모듈에 함께 둔 것은, 떨어뜨려 놓으면 스크립트 형식을 바꿀 때 한쪽만 남아 조용히 어긋나기 때문입니다.
+
 **`git.py`** — `subprocess.run`을 `encoding="utf-8", errors="replace"`로 고정합니다. Windows에서 `text=True`만 쓰면 시스템 로케일 코드페이지(cp949 등)로 디코딩을 시도해 한글 경로에서 `UnicodeDecodeError`가 발생합니다. 실패는 전부 `GitCommandError` 하나로 모아 호출 측이 단일 지점에서 폴백할 수 있게 합니다.
 
 ## Fail-open 다층 방어
@@ -115,7 +119,7 @@ Conventional Commits 접두사(`feat:`, `fix(auth)!:` 등)는 정규식으로 �
 
 | 층 | 위치 | 방어 대상 |
 |---|---|---|
-| 1 | 훅 셸 스크립트 (`hook.py:_build_hook_script`) | 도구가 삭제되었거나 PATH에 없음 → 스크립트가 무조건 `exit 0` |
+| 1 | 훅 셸 스크립트 (`installer.py:_build_hook_script`) | 도구가 삭제되었거나 PATH에 없음 → 스크립트가 무조건 `exit 0` |
 | 2 | `run_check`의 `except Exception` | 예상 못 한 모든 예외 |
 | 3 | `suggest_commit_message`의 `except Exception` → `None` | Ollama 미실행, 모델 없음, 응답 형식 이상 |
 | 4 | `ollama.Client(timeout=...)` | LLM 응답 지연 (기본 10초) |
