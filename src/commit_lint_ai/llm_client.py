@@ -1,3 +1,9 @@
+"""로컬 Ollama 호출과 프롬프트 구성.
+
+이 모듈이 이 도구가 만드는 유일한 네트워크 경로이며, 상대는 로컬 Ollama 데몬뿐이다.
+호출이 어떤 이유로 실패하든 예외를 밖으로 내보내지 않고 None이나 False로 돌려준다 (F6).
+"""
+
 from __future__ import annotations
 
 from collections.abc import Sequence

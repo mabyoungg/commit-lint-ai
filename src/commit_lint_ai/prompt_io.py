@@ -11,6 +11,8 @@ import subprocess
 import sys
 import time
 
+# 사용자가 자리를 비웠을 때 커밋을 언제까지고 붙잡지 않기 위한 상한. 너무 짧으면 제안을
+# 읽고 판단하는 사이에 사라지고, 너무 길면 훅이 멈춘 것처럼 보인다.
 TTY_PROMPT_TIMEOUT = 30.0
 
 # stdin을 그대로 읽는 방식. Git Bash(MinTTY)에서는 이 프로세스의 stdin이 실제 터미널까지

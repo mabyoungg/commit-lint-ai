@@ -1,3 +1,8 @@
+"""click 기반 CLI 진입점.
+
+명령 정의만 두고 실제 동작은 각 모듈에 맡긴다.
+"""
+
 import contextlib
 import sys
 

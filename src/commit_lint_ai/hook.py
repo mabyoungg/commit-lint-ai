@@ -1,3 +1,10 @@
+"""커밋 시점에 최종 커밋 메시지를 결정한다.
+
+`installer.py`가 설치한 훅이 매 커밋마다 이 모듈의 `run_check`를 부른다. 커밋 경로
+한가운데에서 도는 코드라, 어떤 실패도 커밋을 막지 않도록 모든 경로가 원본 메시지로
+폴백하고 종료 코드 0으로 끝난다 (F6).
+"""
+
 from __future__ import annotations
 
 import os
@@ -14,6 +21,9 @@ from .heuristic_filter import first_line, needs_llm_suggestion
 from .llm_client import suggest_commit_message
 from .prompt_io import tty_prompt
 
+# 다른 모든 안전장치를 통과하고도 멈춘 경우를 위한 최후의 상한. LLM 타임아웃(기본 10초)과
+# 프롬프트 타임아웃(30초)을 합친 것보다 넉넉해야 한다. 둘 중 하나를 크게 늘린다면 이 값도
+# 함께 늘려야 하며, 그러지 않으면 정상적으로 기다리는 중에 워치독이 먼저 끊어버린다.
 WATCHDOG_TIMEOUT = 90.0
 
 

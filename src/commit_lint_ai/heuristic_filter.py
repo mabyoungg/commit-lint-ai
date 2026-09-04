@@ -1,7 +1,16 @@
+"""LLM을 부르기 전에 커밋 메시지 품질을 값싸게 1차 판정한다.
+
+대부분의 커밋 메시지는 이미 충분히 구체적이다. 여기서 걸러내면 LLM 호출과 그에
+따른 지연이 아예 발생하지 않아, 평소 커밋 속도가 느려지지 않는다.
+"""
+
 from __future__ import annotations
 
 import re
 
+# 이 길이 미만이면 부실한 메시지로 본다. Conventional Commits 접두사를 뺀 설명 부분만 잰다.
+# 멀쩡한 메시지에 프롬프트를 띄우는 쪽이 부실한 메시지를 놓치는 쪽보다 훨씬 성가시므로
+# 보수적으로 잡은 값이며, .commitlintai.yml의 min_description_length로 바꿀 수 있다.
 MIN_DESCRIPTION_LENGTH = 10
 
 # fmt: off

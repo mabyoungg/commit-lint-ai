@@ -1,3 +1,9 @@
+"""git 명령 실행 공통 처리.
+
+git을 부르는 곳이 여러 모듈에 흩어져 있어, 인코딩 처리와 실패 표현을 여기 한곳에
+모아 둔다.
+"""
+
 from __future__ import annotations
 
 import subprocess

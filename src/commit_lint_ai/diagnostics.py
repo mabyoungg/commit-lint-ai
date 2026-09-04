@@ -102,6 +102,8 @@ def _check_ollama(model: str) -> bool:
         return False
     _line(_OK, "Ollama", f"모델 {len(models)}개 보유")
 
+    # `ollama list`는 태그를 붙여(`llama3.2:latest`) 돌려주지만 설정에는 태그 없이 적는 것이
+    # 보통이라, 태그를 붙인 이름으로도 한 번 더 찾는다.
     if model in models or f"{model}:latest" in models:
         _line(_OK, "모델", model)
         return True

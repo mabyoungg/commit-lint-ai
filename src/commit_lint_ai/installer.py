@@ -14,7 +14,8 @@ from pathlib import Path
 
 from .git import GitCommandError, resolve_git_dir
 
-# 설치된 훅이 우리 것인지 알아보는 표식. uninstall이 남의 훅을 지우지 않게 한다.
+# 설치된 훅이 우리 것인지 알아보는 표식. 세 곳에서 쓴다 — init은 남의 훅을 덮어쓰는 대신
+# 백업할지 판단하고, uninstall은 남의 훅을 지우지 않으며, doctor는 설치 상태를 확인한다.
 HOOK_MARKER = "commit-lint-ai check"
 
 
@@ -65,6 +66,11 @@ def _resolve_cli_path() -> str | None:
 
 
 def _build_hook_script() -> str:
+    """훅으로 설치할 셸 스크립트를 만든다.
+
+    설치 시점의 절대 경로를 먼저 시도하고, 그 경로가 사라졌으면 PATH를 뒤지고, 둘 다
+    실패하면 아무것도 하지 않는다. 마지막 `exit 0`이 fail-open의 첫 번째 층이다 (F6).
+    """
     cli_path = _resolve_cli_path()
     cmd_line = f'CMD="{cli_path.replace(chr(92), "/")}"\n' if cli_path else 'CMD=""\n'
     return (

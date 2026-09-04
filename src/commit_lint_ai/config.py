@@ -1,3 +1,9 @@
+"""`.commitlintai.yml` 파싱과 기본값.
+
+설정 오류가 커밋을 막아서는 안 되므로, 파일이 없거나 값이 잘못되면 경고 없이
+기본값으로 물러난다 (F6).
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
